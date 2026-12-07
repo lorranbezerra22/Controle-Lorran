@@ -491,7 +491,13 @@ function PeopleReportSection() {
         `Total em aberto: ${brl(report.totalPend).replace(/\u00a0/g, " ")}`,
         `Link: ${data.link}`,
       ].join("\n");
-      window.location.assign(`https://wa.me/55${phone.data}?text=${encodeURIComponent(message)}`);
+      // On computers, go straight to the signed-in web app instead of opening the native app.
+      const mobile = /Android|iPhone|iPad|iPod|Mobile/i.test(navigator.userAgent)
+        || (/Macintosh/i.test(navigator.userAgent) && navigator.maxTouchPoints > 1);
+      const whatsappUrl = new URL(mobile ? `https://wa.me/55${phone.data}` : "https://web.whatsapp.com/send/");
+      if (!mobile) whatsappUrl.searchParams.set("phone", `55${phone.data}`);
+      whatsappUrl.searchParams.set("text", message);
+      window.location.assign(whatsappUrl.href);
     } catch {
       toast.error("Não foi possível preparar o envio pelo WhatsApp. Tente novamente.");
     } finally {
