@@ -868,6 +868,7 @@ export type Database = {
           created_at: string
           id: string
           name: string
+          is_recurring: boolean | null
           phone: string | null
           user_id: string
         }
@@ -876,6 +877,7 @@ export type Database = {
           created_at?: string
           id?: string
           name: string
+          is_recurring?: boolean | null
           phone?: string | null
           user_id: string
         }
@@ -884,6 +886,7 @@ export type Database = {
           created_at?: string
           id?: string
           name?: string
+          is_recurring?: boolean | null
           phone?: string | null
           user_id?: string
         }
@@ -1395,6 +1398,10 @@ export type Database = {
     Functions: {
       editar_pessoa_cadastro: {
         Args: { p_id: string; p_nome: string; p_telefone: string }
+        Returns: undefined
+      }
+      editar_pessoa_cadastro_com_recorrencia: {
+        Args: { p_id: string; p_nome: string; p_telefone: string; p_recorrente: boolean | null }
         Returns: undefined
       }
       can_view: { Args: { row_uid: string }; Returns: boolean }

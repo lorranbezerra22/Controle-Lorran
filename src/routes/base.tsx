@@ -1,13 +1,13 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { personSchema, categorySchema, firstZodError, whatsappPhoneSchema } from "@/lib/schemas";
 import { ProtectedShell } from "@/components/ProtectedShell";
-import { useCategories, useInvalidate, useTransactions, useInstallments, useCards, usePeople } from "@/lib/queries";
+import { useCategories, useInvalidate, useTransactions, useInstallments, useCards, usePeople, useActiveExpenseRules } from "@/lib/queries";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
-import { Plus, Trash2, Pencil, Check, X, UserPlus, ChevronDown, ChevronRight, FileDown, MessageSquare, Database, Settings as SettingsIcon } from "lucide-react";
+import { Plus, Trash2, Pencil, Check, X, UserPlus, ChevronDown, ChevronRight, FileDown, MessageSquare, Database, Layers3, Settings as SettingsIcon } from "lucide-react";
 import { PageHeader } from "@/components/PageHeader";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { supabase } from "@/integrations/supabase/client";
@@ -43,6 +43,7 @@ function BasePage() {
   const invalidate = useInvalidate();
   const [open, setOpen] = useState(false);
   const [openPerson, setOpenPerson] = useState(false);
+  const [categoriesOpen, setCategoriesOpen] = useLsBool("categoriesCard", false);
 
   const income = cats.filter((c: any) => c.kind === "income");
   const expense = cats.filter((c: any) => c.kind === "expense");
@@ -76,10 +77,24 @@ function BasePage() {
 
 
 
-      <div className="grid md:grid-cols-2 gap-4">
-        <CatList title="Despesas" items={expense} onChange={() => invalidate("categories")} />
-        <CatList title="Receitas" items={income} onChange={() => invalidate("categories")} />
-      </div>
+      <section className="overflow-hidden rounded-xl border border-border bg-card" aria-label="Categorias">
+        <button type="button" aria-expanded={categoriesOpen} aria-controls="base-category-groups"
+          onClick={() => setCategoriesOpen(!categoriesOpen)}
+          className="flex w-full min-w-0 items-center gap-3 px-4 py-3 text-left hover:bg-muted/40">
+          <Layers3 aria-hidden="true" className="h-4 w-4 shrink-0 text-primary" />
+          <span className="min-w-0 flex-1">
+            <span className="block text-sm font-semibold">Categorias</span>
+            <span className="block text-xs text-muted-foreground">Despesas ({expense.length}) · Receitas ({income.length})</span>
+          </span>
+          {categoriesOpen ? <ChevronDown aria-hidden="true" className="h-4 w-4" /> : <ChevronRight aria-hidden="true" className="h-4 w-4" />}
+        </button>
+        <div id="base-category-groups" hidden={!categoriesOpen}>
+          {categoriesOpen && <div className="grid items-start gap-3 border-t border-border p-3 md:grid-cols-2">
+            <CatList title="Despesas" items={expense} onChange={() => invalidate("categories")} />
+            <CatList title="Receitas" items={income} onChange={() => invalidate("categories")} />
+          </div>}
+        </div>
+      </section>
 
       <PeopleReportSection />
       <PeopleListSection />
@@ -96,8 +111,31 @@ function pickUniqueColor(used: Set<string>) {
   return pool[Math.floor(Math.random() * pool.length)];
 }
 
+const personGroups = [
+  { key: "recurring", title: "Recorrentes", empty: "Nenhuma pessoa recorrente." },
+  { key: "occasional", title: "Não recorrentes", empty: "Nenhuma pessoa não recorrente." },
+  { key: "unclassified", title: "A classificar", empty: "Todos os cadastros foram classificados." },
+] as const;
+
+type PersonGroup = typeof personGroups[number]["key"];
+type PersonRow = NonNullable<ReturnType<typeof usePeople>["data"]>[number];
+
 function PeopleListSection() {
   const { data: people = [] } = usePeople();
+  const { data: expenseRules = [], isError: rulesUnavailable } = useActiveExpenseRules();
+  const grouped = useMemo(() => {
+    const result: Record<PersonGroup, PersonRow[]> = { recurring: [], occasional: [], unclassified: [] };
+    const withRule = new Set(expenseRules.map(rule => JSON.stringify([rule.user_id, rule.person])));
+    for (const person of [...people].sort((a, b) => a.name.localeCompare(b.name, "pt-BR"))) {
+      const key = person.is_recurring === false
+        ? "occasional"
+        : person.is_recurring === true || withRule.has(JSON.stringify([person.user_id, person.name]))
+          ? "recurring"
+          : "unclassified";
+      result[key].push(person);
+    }
+    return result;
+  }, [people, expenseRules]);
   const invalidate = useInvalidate();
   const fixedRef = useRef(false);
   const [editingPerson, setEditingPerson] = useState<(typeof people)[number] | null>(null);
@@ -149,33 +187,47 @@ function PeopleListSection() {
   const [open, setOpen] = useLsBool("peopleList", true);
   return (
     <div className="rounded-xl border border-border bg-card overflow-hidden" style={{ boxShadow: "var(--shadow-elegant)" }}>
-      <button onClick={() => setOpen(!open)} className="w-full px-4 py-3 border-b border-border bg-muted/30 text-sm font-semibold flex items-center gap-2 hover:bg-muted/50">
+      <button type="button" aria-expanded={open} onClick={() => setOpen(!open)} className="w-full px-4 py-3 border-b border-border bg-muted/30 text-sm font-semibold flex items-center gap-2 hover:bg-muted/50">
         {open ? <ChevronDown className="w-4 h-4" /> : <ChevronRight className="w-4 h-4" />}
         Pessoas cadastradas ({people.length})
       </button>
       {open && (people.length === 0 ? (
         <div className="p-6 text-center text-sm text-muted-foreground">Nenhuma pessoa cadastrada. Use "Nova pessoa" para começar.</div>
       ) : (
-        <ul className="divide-y divide-border">
-          {[...people].sort((a, b) => a.name.localeCompare(b.name, "pt-BR")).map((p) => (
-            <li key={p.id} className="p-3 flex items-center gap-3 hover:bg-muted/20">
-              <span className="w-3 h-3 rounded-full" style={{ background: p.color || personColor(p.name) }} />
-              <div className="flex-1 min-w-0">
-                <div className="font-medium text-sm truncate">{p.name}</div>
-                {p.phone && <div className="text-xs text-muted-foreground">WhatsApp: {p.phone}</div>}
-              </div>
-              <button
-                type="button"
-                onClick={() => setEditingPerson(p)}
-                className="w-7 h-7 rounded-md flex items-center justify-center bg-muted text-muted-foreground hover:bg-primary/20 hover:text-primary"
-                aria-label={`Editar cadastro de ${p.name}`}
-              >
-                <Pencil className="w-3.5 h-3.5" />
-              </button>
-              <button onClick={() => remove(p.id, p.name)} className="w-7 h-7 rounded-md flex items-center justify-center bg-muted text-muted-foreground hover:bg-destructive/20 hover:text-destructive"><Trash2 className="w-3.5 h-3.5" /></button>
-            </li>
+        <div className="space-y-2 p-3">
+          {rulesUnavailable && <p className="px-2 pb-1 text-xs text-muted-foreground">Não foi possível consultar as regras mensais; as classificações salvas continuam visíveis.</p>}
+          {personGroups.map(({ key, title, empty }) => (
+            <details className="group rounded-lg border border-border" key={key}>
+              <summary className="flex cursor-pointer list-none items-center gap-2 px-3 py-2.5 text-sm font-medium hover:bg-muted/40 [&::-webkit-details-marker]:hidden">
+                <ChevronRight aria-hidden="true" className="h-4 w-4 shrink-0 transition-transform group-open:rotate-90" />
+                <span>{title}</span>
+                <span className="ml-auto rounded-full bg-muted px-2 py-0.5 text-xs tabular-nums text-muted-foreground">{grouped[key].length}</span>
+              </summary>
+              {grouped[key].length === 0
+                ? <p className="border-t border-border px-3 py-3 text-sm text-muted-foreground">{empty}</p>
+                : <ul className="divide-y divide-border border-t border-border">
+                  {grouped[key].map((p) => (
+                    <li key={p.id} className="p-3 flex items-center gap-3 hover:bg-muted/20">
+                      <span className="w-3 h-3 rounded-full" style={{ background: p.color || personColor(p.name) }} />
+                      <div className="flex-1 min-w-0">
+                        <div className="font-medium text-sm truncate">{p.name}</div>
+                        {p.phone && <div className="text-xs text-muted-foreground">WhatsApp: {p.phone}</div>}
+                      </div>
+                      <button
+                        type="button"
+                        onClick={() => setEditingPerson(p)}
+                        className="w-7 h-7 rounded-md flex items-center justify-center bg-muted text-muted-foreground hover:bg-primary/20 hover:text-primary"
+                        aria-label={`Editar cadastro de ${p.name}`}
+                      >
+                        <Pencil className="w-3.5 h-3.5" />
+                      </button>
+                      <button onClick={() => remove(p.id, p.name)} className="w-7 h-7 rounded-md flex items-center justify-center bg-muted text-muted-foreground hover:bg-destructive/20 hover:text-destructive"><Trash2 className="w-3.5 h-3.5" /></button>
+                    </li>
+                  ))}
+                </ul>}
+            </details>
           ))}
-        </ul>
+        </div>
       ))}
       <Dialog open={editingPerson !== null} onOpenChange={(isOpen) => { if (!isOpen) setEditingPerson(null); }}>
         {editingPerson && (
@@ -657,12 +709,43 @@ function WhatsAppField({ value, onChange }: { value: string; onChange: (value: s
   );
 }
 
+type RecurrenceSelection = "auto" | "recurring" | "occasional";
+
+function recurrenceValue(selection: RecurrenceSelection) {
+  return selection === "auto" ? null : selection === "recurring";
+}
+
+function PersonRecurrenceField({ value, onChange }: {
+  value: RecurrenceSelection;
+  onChange: (value: RecurrenceSelection) => void;
+}) {
+  return (
+    <div className="space-y-1.5">
+      <Label htmlFor="person-recurrence">Recorrência</Label>
+      <Select value={value} onValueChange={(next: RecurrenceSelection) => onChange(next)}>
+        <SelectTrigger id="person-recurrence" aria-describedby="person-recurrence-help"><SelectValue /></SelectTrigger>
+        <SelectContent>
+          <SelectItem value="auto">Automático</SelectItem>
+          <SelectItem value="recurring">Recorrente</SelectItem>
+          <SelectItem value="occasional">Não recorrente</SelectItem>
+        </SelectContent>
+      </Select>
+      <p id="person-recurrence-help" className="text-xs text-muted-foreground">
+        No automático, uma despesa mensal ativa coloca a pessoa em Recorrentes; sem regra, fica em A classificar.
+      </p>
+    </div>
+  );
+}
+
 function EditPersonForm({ person, onDone }: {
-  person: { id: string; name: string; phone: string | null };
+  person: { id: string; name: string; phone: string | null; is_recurring: boolean | null };
   onDone: () => void;
 }) {
   const [name, setName] = useState(person.name);
   const [phone, setPhone] = useState(person.phone ?? "");
+  const [recurrence, setRecurrence] = useState<RecurrenceSelection>(
+    person.is_recurring === true ? "recurring" : person.is_recurring === false ? "occasional" : "auto",
+  );
   const [saving, setSaving] = useState(false);
   const reserved = ["lorran", "tayane", "familia"].includes(
     person.name.normalize("NFD").replace(/[\u0300-\u036f]/g, "").trim().toLowerCase(),
@@ -679,10 +762,11 @@ function EditPersonForm({ person, onDone }: {
 
     setSaving(true);
     try {
-      const { error } = await supabase.rpc("editar_pessoa_cadastro", {
+      const { error } = await supabase.rpc("editar_pessoa_cadastro_com_recorrencia", {
         p_id: person.id,
         p_nome: parsed.data.name,
         p_telefone: parsed.data.phone,
+        p_recorrente: recurrenceValue(recurrence),
       });
       if (error) {
         toast.error(error.code === "P0001" ? error.message : "Não foi possível salvar o cadastro.");
@@ -706,6 +790,7 @@ function EditPersonForm({ person, onDone }: {
         {reserved && <p className="text-xs text-muted-foreground">Este nome é usado nas regras de divisão familiar.</p>}
       </div>
       <WhatsAppField value={phone} onChange={setPhone} />
+      <PersonRecurrenceField value={recurrence} onChange={setRecurrence} />
       <Button type="submit" disabled={saving} className="w-full">{saving ? "Salvando…" : "Salvar"}</Button>
     </form>
   );
@@ -719,6 +804,7 @@ function PersonForm({ onDone }: { onDone: () => void }) {
   }, [people]);
   const [form, setForm] = useState({ name: "", color: initialColor, phone: "" });
   const [saving, setSaving] = useState(false);
+  const [recurrence, setRecurrence] = useState<RecurrenceSelection>("auto");
   const submit = async (e: React.FormEvent) => {
     e.preventDefault();
     const parsed = personSchema.safeParse(form);
@@ -741,6 +827,7 @@ function PersonForm({ onDone }: { onDone: () => void }) {
         name: parsed.data.name,
         color: parsed.data.color,
         phone: parsed.data.phone || null,
+        is_recurring: recurrenceValue(recurrence),
       });
       if (error) throw error;
       toast.success("Pessoa criada");
@@ -751,6 +838,7 @@ function PersonForm({ onDone }: { onDone: () => void }) {
     <form onSubmit={submit} className="space-y-3">
       <div className="space-y-1.5"><Label>Nome</Label><SmartInput value={form.name} onChange={(v) => setForm({ ...form, name: v })} required /></div>
       <WhatsAppField value={form.phone} onChange={(phone) => setForm({ ...form, phone })} />
+      <PersonRecurrenceField value={recurrence} onChange={setRecurrence} />
       <div className="space-y-1.5"><Label>Cor (sorteada — pode ajustar)</Label><Input type="color" value={form.color} onChange={(e) => setForm({ ...form, color: e.target.value })} /></div>
       
       <Button type="submit" disabled={saving} className="w-full">{saving ? "Salvando…" : "Criar pessoa"}</Button>
@@ -979,11 +1067,11 @@ function PeopleSection() {
 }
 
 function CatList({ title, items, onChange }: any) {
-  const [open, setOpen] = useLsBool(`cat:${title}`, true);
+  const [open, setOpen] = useLsBool(`cat:group:${title}`, false);
   return (
     <div className="rounded-xl border border-border bg-card overflow-hidden" style={{ boxShadow: "var(--shadow-elegant)" }}>
-      <button onClick={() => setOpen(!open)} className="w-full px-4 py-3 border-b border-border bg-muted/30 text-sm font-semibold flex items-center gap-2 hover:bg-muted/50">
-        {open ? <ChevronDown className="w-4 h-4" /> : <ChevronRight className="w-4 h-4" />}
+      <button type="button" aria-expanded={open} onClick={() => setOpen(!open)} className="w-full px-4 py-3 text-sm font-semibold flex items-center gap-2 hover:bg-muted/50">
+        {open ? <ChevronDown aria-hidden="true" className="w-4 h-4" /> : <ChevronRight aria-hidden="true" className="w-4 h-4" />}
         {title} ({items.length})
       </button>
       {open && (items.length === 0 ? (

@@ -40,6 +40,22 @@ export const usePeople = () =>
     },
   });
 
+// Only positive evidence from an active recurring expense classifies a person automatically.
+export const useActiveExpenseRules = () =>
+  useQuery({
+    queryKey: ["recurrences", "active-expense-people"],
+    staleTime: STALE_60S,
+    queryFn: async () => {
+      const { data, error } = await supabase.from("regras_recorrentes")
+        .select("user_id, person")
+        .eq("active", true)
+        .eq("kind", "expense")
+        .not("person", "is", null);
+      if (error) throw error;
+      return data ?? [];
+    },
+  });
+
 export const useCards = () =>
   useQuery({
     queryKey: ["cards"],
