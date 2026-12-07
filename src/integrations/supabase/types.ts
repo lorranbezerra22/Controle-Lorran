@@ -1393,6 +1393,10 @@ export type Database = {
       [_ in never]: never
     }
     Functions: {
+      editar_pessoa_cadastro: {
+        Args: { p_id: string; p_nome: string; p_telefone: string }
+        Returns: undefined
+      }
       can_view: { Args: { row_uid: string }; Returns: boolean }
       generate_recurrences: {
         Args: { target_month: number; target_year: number }

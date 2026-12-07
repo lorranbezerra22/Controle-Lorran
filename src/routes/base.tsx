@@ -100,7 +100,7 @@ function PeopleListSection() {
   const { data: people = [] } = usePeople();
   const invalidate = useInvalidate();
   const fixedRef = useRef(false);
-  const [editingPhone, setEditingPhone] = useState<(typeof people)[number] | null>(null);
+  const [editingPerson, setEditingPerson] = useState<(typeof people)[number] | null>(null);
 
   // Ajusta cores duplicadas / faltantes uma única vez
   useEffect(() => {
@@ -166,9 +166,9 @@ function PeopleListSection() {
               </div>
               <button
                 type="button"
-                onClick={() => setEditingPhone(p)}
+                onClick={() => setEditingPerson(p)}
                 className="w-7 h-7 rounded-md flex items-center justify-center bg-muted text-muted-foreground hover:bg-primary/20 hover:text-primary"
-                aria-label={`Editar WhatsApp de ${p.name}`}
+                aria-label={`Editar cadastro de ${p.name}`}
               >
                 <Pencil className="w-3.5 h-3.5" />
               </button>
@@ -177,13 +177,13 @@ function PeopleListSection() {
           ))}
         </ul>
       ))}
-      <Dialog open={editingPhone !== null} onOpenChange={(isOpen) => { if (!isOpen) setEditingPhone(null); }}>
-        {editingPhone && (
+      <Dialog open={editingPerson !== null} onOpenChange={(isOpen) => { if (!isOpen) setEditingPerson(null); }}>
+        {editingPerson && (
           <DialogContent>
-            <DialogHeader><DialogTitle>WhatsApp de {editingPhone.name}</DialogTitle></DialogHeader>
-            <EditWhatsAppForm person={editingPhone} onDone={() => {
-              setEditingPhone(null);
-              invalidate("people");
+            <DialogHeader><DialogTitle>Editar pessoa</DialogTitle></DialogHeader>
+            <EditPersonForm key={editingPerson.id} person={editingPerson} onDone={() => {
+              setEditingPerson(null);
+              ["people", "transactions", "installments", "accounts", "requests", "recurrences"].forEach(key => void invalidate(key));
             }} />
           </DialogContent>
         )}
@@ -657,16 +657,21 @@ function WhatsAppField({ value, onChange }: { value: string; onChange: (value: s
   );
 }
 
-function EditWhatsAppForm({ person, onDone }: {
-  person: { id: string; phone: string | null };
+function EditPersonForm({ person, onDone }: {
+  person: { id: string; name: string; phone: string | null };
   onDone: () => void;
 }) {
+  const [name, setName] = useState(person.name);
   const [phone, setPhone] = useState(person.phone ?? "");
   const [saving, setSaving] = useState(false);
+  const reserved = ["lorran", "tayane", "familia"].includes(
+    person.name.normalize("NFD").replace(/[\u0300-\u036f]/g, "").trim().toLowerCase(),
+  );
 
   const submit = async (event: React.FormEvent) => {
     event.preventDefault();
-    const parsed = whatsappPhoneSchema.safeParse(phone);
+    if (saving) return;
+    const parsed = personSchema.pick({ name: true, phone: true }).safeParse({ name, phone });
     if (!parsed.success) {
       toast.error(firstZodError(parsed.error));
       return;
@@ -674,16 +679,19 @@ function EditWhatsAppForm({ person, onDone }: {
 
     setSaving(true);
     try {
-      const { error } = await supabase.from("pessoas")
-        .update({ phone: parsed.data || null })
-        .eq("id", person.id)
-        .select("id")
-        .single();
-      if (error) throw error;
-      toast.success("WhatsApp atualizado");
+      const { error } = await supabase.rpc("editar_pessoa_cadastro", {
+        p_id: person.id,
+        p_nome: parsed.data.name,
+        p_telefone: parsed.data.phone,
+      });
+      if (error) {
+        toast.error(error.code === "P0001" ? error.message : "Não foi possível salvar o cadastro.");
+        return;
+      }
+      toast.success("Cadastro atualizado");
       onDone();
     } catch {
-      toast.error("Não foi possível atualizar o WhatsApp desta pessoa");
+      toast.error("Não foi possível salvar o cadastro.");
     } finally {
       setSaving(false);
     }
@@ -691,6 +699,12 @@ function EditWhatsAppForm({ person, onDone }: {
 
   return (
     <form onSubmit={submit} className="space-y-3">
+      <div className="space-y-1.5">
+        <Label htmlFor="edit-person-name">Nome</Label>
+        <Input id="edit-person-name" value={name} onChange={(e) => setName(e.target.value)}
+          maxLength={60} required readOnly={reserved} />
+        {reserved && <p className="text-xs text-muted-foreground">Este nome é usado nas regras de divisão familiar.</p>}
+      </div>
       <WhatsAppField value={phone} onChange={setPhone} />
       <Button type="submit" disabled={saving} className="w-full">{saving ? "Salvando…" : "Salvar"}</Button>
     </form>
