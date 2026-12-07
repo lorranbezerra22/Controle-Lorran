@@ -1,5 +1,5 @@
 import { createFileRoute } from "@tanstack/react-router";
-import { personSchema, categorySchema, firstZodError } from "@/lib/schemas";
+import { personSchema, categorySchema, firstZodError, whatsappPhoneSchema } from "@/lib/schemas";
 import { ProtectedShell } from "@/components/ProtectedShell";
 import { useCategories, useInvalidate, useTransactions, useInstallments, useCards, usePeople } from "@/lib/queries";
 import { Button } from "@/components/ui/button";
@@ -15,6 +15,7 @@ import { toast } from "sonner";
 import { brl, monthLabel } from "@/lib/format";
 import { SmartInput } from "@/components/smart-input";
 import { personColor, isFamilia } from "@/lib/people";
+import { FunctionsHttpError } from "@supabase/supabase-js";
 
 
 function useLsBool(key: string, initial: boolean) {
@@ -99,6 +100,7 @@ function PeopleListSection() {
   const { data: people = [] } = usePeople();
   const invalidate = useInvalidate();
   const fixedRef = useRef(false);
+  const [editingPhone, setEditingPhone] = useState<(typeof people)[number] | null>(null);
 
   // Ajusta cores duplicadas / faltantes uma única vez
   useEffect(() => {
@@ -155,24 +157,46 @@ function PeopleListSection() {
         <div className="p-6 text-center text-sm text-muted-foreground">Nenhuma pessoa cadastrada. Use "Nova pessoa" para começar.</div>
       ) : (
         <ul className="divide-y divide-border">
-          {[...people].sort((a: any, b: any) => a.name.localeCompare(b.name, "pt-BR")).map((p: any) => (
+          {[...people].sort((a, b) => a.name.localeCompare(b.name, "pt-BR")).map((p) => (
             <li key={p.id} className="p-3 flex items-center gap-3 hover:bg-muted/20">
               <span className="w-3 h-3 rounded-full" style={{ background: p.color || personColor(p.name) }} />
               <div className="flex-1 min-w-0">
                 <div className="font-medium text-sm truncate">{p.name}</div>
+                {p.phone && <div className="text-xs text-muted-foreground">WhatsApp: {p.phone}</div>}
               </div>
+              <button
+                type="button"
+                onClick={() => setEditingPhone(p)}
+                className="w-7 h-7 rounded-md flex items-center justify-center bg-muted text-muted-foreground hover:bg-primary/20 hover:text-primary"
+                aria-label={`Editar WhatsApp de ${p.name}`}
+              >
+                <Pencil className="w-3.5 h-3.5" />
+              </button>
               <button onClick={() => remove(p.id, p.name)} className="w-7 h-7 rounded-md flex items-center justify-center bg-muted text-muted-foreground hover:bg-destructive/20 hover:text-destructive"><Trash2 className="w-3.5 h-3.5" /></button>
             </li>
           ))}
         </ul>
       ))}
+      <Dialog open={editingPhone !== null} onOpenChange={(isOpen) => { if (!isOpen) setEditingPhone(null); }}>
+        {editingPhone && (
+          <DialogContent>
+            <DialogHeader><DialogTitle>WhatsApp de {editingPhone.name}</DialogTitle></DialogHeader>
+            <EditWhatsAppForm person={editingPhone} onDone={() => {
+              setEditingPhone(null);
+              invalidate("people");
+            }} />
+          </DialogContent>
+        )}
+      </Dialog>
     </div>
   );
 }
 
 function PeopleReportSection() {
-  const { data: tx = [] } = useTransactions();
-  const { data: inst = [] } = useInstallments();
+  const transactions = useTransactions();
+  const installments = useInstallments();
+  const { data: tx = [] } = transactions;
+  const { data: inst = [] } = installments;
   const { data: people = [] } = usePeople();
   const [selectedPerson, setSelectedPerson] = useState<string>("");
   const [open, setOpen] = useLsBool("reportSection", true);
@@ -189,8 +213,9 @@ function PeopleReportSection() {
   const [reportMode, setReportMode] = useState<"all" | "month">("month");
   const [reportM, setReportM] = useState<number>(now.getMonth());
   const [reportY, setReportY] = useState<number>(now.getFullYear());
+  const [sharing, setSharing] = useState(false);
 
-  const downloadReport = async () => {
+  const generateReport = async () => {
     if (!selectedPerson) {
       toast.error("Selecione uma pessoa");
       return;
@@ -411,10 +436,66 @@ function PeopleReportSection() {
       doc.text(pg, pageW - 14 - doc.getTextWidth(pg), pageH - 8);
     }
 
-    doc.save(`${fileName}.pdf`);
-    toast.success("Relatório baixado com sucesso");
+    return { doc, fileName, totalPend };
   };
 
+  const downloadReport = async () => {
+    try {
+      const report = await generateReport();
+      if (!report) return;
+      report.doc.save(`${report.fileName}.pdf`);
+      toast.success("Relatório baixado com sucesso");
+    } catch {
+      toast.error("Não foi possível gerar o PDF");
+    }
+  };
+
+  const shareReport = async () => {
+    if (sharing || reportMode !== "month") return;
+    if (transactions.isError || installments.isError) {
+      toast.error("Não foi possível carregar os dados do relatório");
+      return;
+    }
+    const person = people.find((p) => p.name === selectedPerson);
+    const phone = whatsappPhoneSchema.safeParse(person?.phone);
+    if (!person || !phone.success || !phone.data) {
+      toast.error("Cadastre o WhatsApp da pessoa antes de enviar");
+      return;
+    }
+
+    setSharing(true);
+    try {
+      const report = await generateReport();
+      if (!report) return;
+
+      const body = new FormData();
+      body.set("person_id", person.id);
+      body.set("period", `${reportY}-${String(reportM + 1).padStart(2, "0")}-01`);
+      body.set("pdf", report.doc.output("blob"), `${report.fileName}.pdf`);
+      const { data, error } = await supabase.functions.invoke<{ link: string }>("relatorio-whatsapp", { body });
+      if (error instanceof FunctionsHttpError) {
+        const failure = await error.context.json().catch(() => null);
+        if (typeof failure?.error === "string") {
+          toast.error(failure.error);
+          return;
+        }
+      }
+      if (error || !data?.link) throw new Error();
+
+      const month = new Intl.DateTimeFormat("pt-BR", { month: "long" }).format(new Date(reportY, reportM, 1));
+      const period = `${month[0].toUpperCase()}${month.slice(1)}/${reportY}`;
+      const message = [
+        `Relatório: ${period} — ${person.name}`,
+        `Total em aberto: ${brl(report.totalPend).replace(/\u00a0/g, " ")}`,
+        `Link: ${data.link}`,
+      ].join("\n");
+      window.location.assign(`https://wa.me/55${phone.data}?text=${encodeURIComponent(message)}`);
+    } catch {
+      toast.error("Não foi possível preparar o envio pelo WhatsApp. Tente novamente.");
+    } finally {
+      setSharing(false);
+    }
+  };
 
   const peopleOptions = useMemo(() => {
     const names = new Set(people.map((p: any) => p.name));
@@ -484,8 +565,17 @@ function PeopleReportSection() {
             />
           </div>
           <div className="flex flex-wrap gap-2">
-            <Button onClick={() => downloadReport()} className="w-full" disabled={!selectedPerson}>
+            <Button onClick={downloadReport} className="flex-1" disabled={!selectedPerson}>
               <FileDown className="w-4 h-4 mr-2" /> Baixar PDF
+            </Button>
+            <Button
+              variant="outline"
+              className="flex-1"
+              onClick={shareReport}
+              disabled={!selectedPerson || reportMode !== "month" || sharing || transactions.isPending || installments.isPending}
+            >
+              <MessageSquare className="w-4 h-4 mr-2" />
+              {sharing ? "Preparando link…" : "Enviar via WhatsApp"}
             </Button>
           </div>
         </div>
@@ -494,17 +584,74 @@ function PeopleReportSection() {
   );
 }
 
-function PersonForm({ onDone }: any) {
+function WhatsAppField({ value, onChange }: { value: string; onChange: (value: string) => void }) {
+  return (
+    <div className="space-y-1.5">
+      <Label htmlFor="person-whatsapp">WhatsApp</Label>
+      <Input
+        id="person-whatsapp"
+        type="tel"
+        inputMode="numeric"
+        autoComplete="tel-national"
+        placeholder="DDD + número"
+        value={value}
+        onChange={(event) => onChange(event.target.value.replace(/[\s().-]/g, ""))}
+      />
+    </div>
+  );
+}
+
+function EditWhatsAppForm({ person, onDone }: {
+  person: { id: string; phone: string | null };
+  onDone: () => void;
+}) {
+  const [phone, setPhone] = useState(person.phone ?? "");
+  const [saving, setSaving] = useState(false);
+
+  const submit = async (event: React.FormEvent) => {
+    event.preventDefault();
+    const parsed = whatsappPhoneSchema.safeParse(phone);
+    if (!parsed.success) {
+      toast.error(firstZodError(parsed.error));
+      return;
+    }
+
+    setSaving(true);
+    try {
+      const { error } = await supabase.from("pessoas")
+        .update({ phone: parsed.data || null })
+        .eq("id", person.id)
+        .select("id")
+        .single();
+      if (error) throw error;
+      toast.success("WhatsApp atualizado");
+      onDone();
+    } catch {
+      toast.error("Não foi possível atualizar o WhatsApp desta pessoa");
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  return (
+    <form onSubmit={submit} className="space-y-3">
+      <WhatsAppField value={phone} onChange={setPhone} />
+      <Button type="submit" disabled={saving} className="w-full">{saving ? "Salvando…" : "Salvar"}</Button>
+    </form>
+  );
+}
+
+function PersonForm({ onDone }: { onDone: () => void }) {
   const { data: people = [] } = usePeople();
   const initialColor = useMemo(() => {
     const used = new Set(people.map((p: any) => (p.color || "").toLowerCase()));
     return pickUniqueColor(used);
   }, [people]);
-  const [form, setForm] = useState({ name: "", color: initialColor });
+  const [form, setForm] = useState({ name: "", color: initialColor, phone: "" });
   const [saving, setSaving] = useState(false);
   const submit = async (e: React.FormEvent) => {
     e.preventDefault();
-    const parsed = personSchema.safeParse({ name: form.name, color: form.color });
+    const parsed = personSchema.safeParse(form);
     if (!parsed.success) { toast.error(firstZodError(parsed.error)); return; }
     setSaving(true);
     try {
@@ -523,6 +670,7 @@ function PersonForm({ onDone }: any) {
         user_id: user!.id,
         name: parsed.data.name,
         color: parsed.data.color,
+        phone: parsed.data.phone || null,
       });
       if (error) throw error;
       toast.success("Pessoa criada");
@@ -532,6 +680,7 @@ function PersonForm({ onDone }: any) {
   return (
     <form onSubmit={submit} className="space-y-3">
       <div className="space-y-1.5"><Label>Nome</Label><SmartInput value={form.name} onChange={(v) => setForm({ ...form, name: v })} required /></div>
+      <WhatsAppField value={form.phone} onChange={(phone) => setForm({ ...form, phone })} />
       <div className="space-y-1.5"><Label>Cor (sorteada — pode ajustar)</Label><Input type="color" value={form.color} onChange={(e) => setForm({ ...form, color: e.target.value })} /></div>
       
       <Button type="submit" disabled={saving} className="w-full">{saving ? "Salvando…" : "Criar pessoa"}</Button>

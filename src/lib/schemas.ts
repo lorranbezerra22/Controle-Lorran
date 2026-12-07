@@ -1,8 +1,12 @@
 import { z } from "zod";
 
+export const whatsappPhoneSchema = z.string().trim()
+  .regex(/^(?:[1-9][0-9]{9,10})?$/, "Informe o DDD e o número do WhatsApp (10 ou 11 dígitos)");
+
 export const personSchema = z.object({
   name: z.string().trim().min(1, "Nome obrigatório").max(60, "Nome muito longo (máx. 60 caracteres)"),
   color: z.string().regex(/^#[0-9a-fA-F]{6}$/, "Cor inválida"),
+  phone: whatsappPhoneSchema,
 });
 
 export const categorySchema = z.object({
