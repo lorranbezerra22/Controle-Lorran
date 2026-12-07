@@ -1404,6 +1404,10 @@ export type Database = {
         Args: { p_id: string; p_nome: string; p_telefone: string; p_recorrente: boolean | null }
         Returns: undefined
       }
+      classificar_pessoas_por_historico: {
+        Args: Record<PropertyKey, never>
+        Returns: { person_id: string; classification: string }[]
+      }
       can_view: { Args: { row_uid: string }; Returns: boolean }
       generate_recurrences: {
         Args: { target_month: number; target_year: number }

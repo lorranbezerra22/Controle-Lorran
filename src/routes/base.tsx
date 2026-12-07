@@ -1,7 +1,7 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { personSchema, categorySchema, firstZodError, whatsappPhoneSchema } from "@/lib/schemas";
 import { ProtectedShell } from "@/components/ProtectedShell";
-import { useCategories, useInvalidate, useTransactions, useInstallments, useCards, usePeople, useActiveExpenseRules } from "@/lib/queries";
+import { useCategories, useInvalidate, useTransactions, useInstallments, useCards, usePeople, usePeopleSpendingClassifications } from "@/lib/queries";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -122,20 +122,20 @@ type PersonRow = NonNullable<ReturnType<typeof usePeople>["data"]>[number];
 
 function PeopleListSection() {
   const { data: people = [] } = usePeople();
-  const { data: expenseRules = [], isError: rulesUnavailable } = useActiveExpenseRules();
+  const { data: history = [], isError: historyUnavailable } = usePeopleSpendingClassifications();
   const grouped = useMemo(() => {
     const result: Record<PersonGroup, PersonRow[]> = { recurring: [], occasional: [], unclassified: [] };
-    const withRule = new Set(expenseRules.map(rule => JSON.stringify([rule.user_id, rule.person])));
+    const suggested = new Map(history.map(row => [row.person_id, row.classification]));
     for (const person of [...people].sort((a, b) => a.name.localeCompare(b.name, "pt-BR"))) {
-      const key = person.is_recurring === false
-        ? "occasional"
-        : person.is_recurring === true || withRule.has(JSON.stringify([person.user_id, person.name]))
-          ? "recurring"
-          : "unclassified";
+      const inferred = suggested.get(person.id);
+      const key = person.is_recurring === true ? "recurring"
+        : person.is_recurring === false ? "occasional"
+        : inferred === "recurring" || inferred === "occasional" ? inferred
+        : "unclassified";
       result[key].push(person);
     }
     return result;
-  }, [people, expenseRules]);
+  }, [people, history]);
   const invalidate = useInvalidate();
   const fixedRef = useRef(false);
   const [editingPerson, setEditingPerson] = useState<(typeof people)[number] | null>(null);
@@ -195,7 +195,7 @@ function PeopleListSection() {
         <div className="p-6 text-center text-sm text-muted-foreground">Nenhuma pessoa cadastrada. Use "Nova pessoa" para começar.</div>
       ) : (
         <div className="space-y-2 p-3">
-          {rulesUnavailable && <p className="px-2 pb-1 text-xs text-muted-foreground">Não foi possível consultar as regras mensais; as classificações salvas continuam visíveis.</p>}
+          {historyUnavailable && <p className="px-2 pb-1 text-xs text-muted-foreground">Não foi possível consultar o histórico de gastos; as classificações salvas continuam visíveis.</p>}
           {personGroups.map(({ key, title, empty }) => (
             <details className="group rounded-lg border border-border" key={key}>
               <summary className="flex cursor-pointer list-none items-center gap-2 px-3 py-2.5 text-sm font-medium hover:bg-muted/40 [&::-webkit-details-marker]:hidden">
@@ -731,7 +731,7 @@ function PersonRecurrenceField({ value, onChange }: {
         </SelectContent>
       </Select>
       <p id="person-recurrence-help" className="text-xs text-muted-foreground">
-        No automático, uma despesa mensal ativa coloca a pessoa em Recorrentes; sem regra, fica em A classificar.
+        No automático, a pessoa é recorrente se gastar pelo menos R$ 300 em 2 dos últimos 4 meses fechados. Quando não há um padrão claro, fica em A classificar.
       </p>
     </div>
   );
