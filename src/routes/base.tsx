@@ -1,7 +1,7 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { personSchema, categorySchema, firstZodError, whatsappPhoneSchema } from "@/lib/schemas";
 import { ProtectedShell } from "@/components/ProtectedShell";
-import { useCategories, useInvalidate, useTransactions, useInstallments, useCards, usePeople, usePeopleSpendingClassifications } from "@/lib/queries";
+import { useCategories, useInvalidate, useTransactions, useInstallments, useCards, usePeople } from "@/lib/queries";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -112,9 +112,8 @@ function pickUniqueColor(used: Set<string>) {
 }
 
 const personGroups = [
-  { key: "recurring", title: "Recorrentes", empty: "Nenhuma pessoa recorrente." },
-  { key: "occasional", title: "Não recorrentes", empty: "Nenhuma pessoa não recorrente." },
-  { key: "unclassified", title: "A classificar", empty: "Todos os cadastros foram classificados." },
+  { key: "withPhone", title: "Com WhatsApp", empty: "Nenhuma pessoa com WhatsApp cadastrado." },
+  { key: "withoutPhone", title: "Sem WhatsApp", empty: "Todas as pessoas têm WhatsApp cadastrado." },
 ] as const;
 
 type PersonGroup = typeof personGroups[number]["key"];
@@ -122,20 +121,13 @@ type PersonRow = NonNullable<ReturnType<typeof usePeople>["data"]>[number];
 
 function PeopleListSection() {
   const { data: people = [] } = usePeople();
-  const { data: history = [], isError: historyUnavailable } = usePeopleSpendingClassifications();
   const grouped = useMemo(() => {
-    const result: Record<PersonGroup, PersonRow[]> = { recurring: [], occasional: [], unclassified: [] };
-    const suggested = new Map(history.map(row => [row.person_id, row.classification]));
+    const result: Record<PersonGroup, PersonRow[]> = { withPhone: [], withoutPhone: [] };
     for (const person of [...people].sort((a, b) => a.name.localeCompare(b.name, "pt-BR"))) {
-      const inferred = suggested.get(person.id);
-      const key = person.is_recurring === true ? "recurring"
-        : person.is_recurring === false ? "occasional"
-        : inferred === "recurring" || inferred === "occasional" ? inferred
-        : "unclassified";
-      result[key].push(person);
+      result[person.phone?.trim() ? "withPhone" : "withoutPhone"].push(person);
     }
     return result;
-  }, [people, history]);
+  }, [people]);
   const invalidate = useInvalidate();
   const fixedRef = useRef(false);
   const [editingPerson, setEditingPerson] = useState<(typeof people)[number] | null>(null);
@@ -195,7 +187,6 @@ function PeopleListSection() {
         <div className="p-6 text-center text-sm text-muted-foreground">Nenhuma pessoa cadastrada. Use "Nova pessoa" para começar.</div>
       ) : (
         <div className="space-y-2 p-3">
-          {historyUnavailable && <p className="px-2 pb-1 text-xs text-muted-foreground">Não foi possível consultar o histórico de gastos; as classificações salvas continuam visíveis.</p>}
           {personGroups.map(({ key, title, empty }) => (
             <details className="group rounded-lg border border-border" key={key}>
               <summary className="flex cursor-pointer list-none items-center gap-2 px-3 py-2.5 text-sm font-medium hover:bg-muted/40 [&::-webkit-details-marker]:hidden">
@@ -211,7 +202,7 @@ function PeopleListSection() {
                       <span className="w-3 h-3 rounded-full" style={{ background: p.color || personColor(p.name) }} />
                       <div className="flex-1 min-w-0">
                         <div className="font-medium text-sm truncate">{p.name}</div>
-                        {p.phone && <div className="text-xs text-muted-foreground">WhatsApp: {p.phone}</div>}
+                        {p.phone?.trim() && <div className="text-xs text-muted-foreground">WhatsApp: {p.phone}</div>}
                       </div>
                       <button
                         type="button"
@@ -709,43 +700,12 @@ function WhatsAppField({ value, onChange }: { value: string; onChange: (value: s
   );
 }
 
-type RecurrenceSelection = "auto" | "recurring" | "occasional";
-
-function recurrenceValue(selection: RecurrenceSelection) {
-  return selection === "auto" ? null : selection === "recurring";
-}
-
-function PersonRecurrenceField({ value, onChange }: {
-  value: RecurrenceSelection;
-  onChange: (value: RecurrenceSelection) => void;
-}) {
-  return (
-    <div className="space-y-1.5">
-      <Label htmlFor="person-recurrence">Recorrência</Label>
-      <Select value={value} onValueChange={(next: RecurrenceSelection) => onChange(next)}>
-        <SelectTrigger id="person-recurrence" aria-describedby="person-recurrence-help"><SelectValue /></SelectTrigger>
-        <SelectContent>
-          <SelectItem value="auto">Automático</SelectItem>
-          <SelectItem value="recurring">Recorrente</SelectItem>
-          <SelectItem value="occasional">Não recorrente</SelectItem>
-        </SelectContent>
-      </Select>
-      <p id="person-recurrence-help" className="text-xs text-muted-foreground">
-        No automático, a pessoa é recorrente se gastar pelo menos R$ 300 em 2 dos últimos 4 meses fechados. Quando não há um padrão claro, fica em A classificar.
-      </p>
-    </div>
-  );
-}
-
 function EditPersonForm({ person, onDone }: {
-  person: { id: string; name: string; phone: string | null; is_recurring: boolean | null };
+  person: { id: string; name: string; phone: string | null };
   onDone: () => void;
 }) {
   const [name, setName] = useState(person.name);
   const [phone, setPhone] = useState(person.phone ?? "");
-  const [recurrence, setRecurrence] = useState<RecurrenceSelection>(
-    person.is_recurring === true ? "recurring" : person.is_recurring === false ? "occasional" : "auto",
-  );
   const [saving, setSaving] = useState(false);
   const reserved = ["lorran", "tayane", "familia"].includes(
     person.name.normalize("NFD").replace(/[\u0300-\u036f]/g, "").trim().toLowerCase(),
@@ -762,11 +722,10 @@ function EditPersonForm({ person, onDone }: {
 
     setSaving(true);
     try {
-      const { error } = await supabase.rpc("editar_pessoa_cadastro_com_recorrencia", {
+      const { error } = await supabase.rpc("editar_pessoa_cadastro", {
         p_id: person.id,
         p_nome: parsed.data.name,
         p_telefone: parsed.data.phone,
-        p_recorrente: recurrenceValue(recurrence),
       });
       if (error) {
         toast.error(error.code === "P0001" ? error.message : "Não foi possível salvar o cadastro.");
@@ -790,7 +749,6 @@ function EditPersonForm({ person, onDone }: {
         {reserved && <p className="text-xs text-muted-foreground">Este nome é usado nas regras de divisão familiar.</p>}
       </div>
       <WhatsAppField value={phone} onChange={setPhone} />
-      <PersonRecurrenceField value={recurrence} onChange={setRecurrence} />
       <Button type="submit" disabled={saving} className="w-full">{saving ? "Salvando…" : "Salvar"}</Button>
     </form>
   );
@@ -804,7 +762,6 @@ function PersonForm({ onDone }: { onDone: () => void }) {
   }, [people]);
   const [form, setForm] = useState({ name: "", color: initialColor, phone: "" });
   const [saving, setSaving] = useState(false);
-  const [recurrence, setRecurrence] = useState<RecurrenceSelection>("auto");
   const submit = async (e: React.FormEvent) => {
     e.preventDefault();
     const parsed = personSchema.safeParse(form);
@@ -827,7 +784,6 @@ function PersonForm({ onDone }: { onDone: () => void }) {
         name: parsed.data.name,
         color: parsed.data.color,
         phone: parsed.data.phone || null,
-        is_recurring: recurrenceValue(recurrence),
       });
       if (error) throw error;
       toast.success("Pessoa criada");
@@ -838,7 +794,6 @@ function PersonForm({ onDone }: { onDone: () => void }) {
     <form onSubmit={submit} className="space-y-3">
       <div className="space-y-1.5"><Label>Nome</Label><SmartInput value={form.name} onChange={(v) => setForm({ ...form, name: v })} required /></div>
       <WhatsAppField value={form.phone} onChange={(phone) => setForm({ ...form, phone })} />
-      <PersonRecurrenceField value={recurrence} onChange={setRecurrence} />
       <div className="space-y-1.5"><Label>Cor (sorteada — pode ajustar)</Label><Input type="color" value={form.color} onChange={(e) => setForm({ ...form, color: e.target.value })} /></div>
       
       <Button type="submit" disabled={saving} className="w-full">{saving ? "Salvando…" : "Criar pessoa"}</Button>

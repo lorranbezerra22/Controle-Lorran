@@ -40,19 +40,6 @@ export const usePeople = () =>
     },
   });
 
-// Group by completed months in the database, without loading full transaction history here.
-export const usePeopleSpendingClassifications = () =>
-  useQuery({
-    queryKey: ["people-spending-classification"],
-    staleTime: STALE_60S,
-    refetchOnMount: "always",
-    queryFn: async () => {
-      const { data, error } = await supabase.rpc("classificar_pessoas_por_historico");
-      if (error) throw error;
-      return data ?? [];
-    },
-  });
-
 export const useCards = () =>
   useQuery({
     queryKey: ["cards"],
@@ -101,12 +88,7 @@ export const useAccounts = () =>
 
 export function useInvalidate() {
   const qc = useQueryClient();
-  return (key: string) => {
-    if (["people", "transactions", "installments"].includes(key)) {
-      void qc.invalidateQueries({ queryKey: ["people-spending-classification"] });
-    }
-    return qc.invalidateQueries({ queryKey: [key] });
-  };
+  return (key: string) => qc.invalidateQueries({ queryKey: [key] });
 }
 
 export const useMutateGeneric = () => useMutation({ mutationFn: async (fn: () => Promise<any>) => fn() });
