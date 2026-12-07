@@ -192,6 +192,18 @@ function PeopleListSection() {
   );
 }
 
+function normalizeReportPix(value: string) {
+  return value.replace(/^\s*pix(?:\s*:\s*|\s+)/i, "").trim();
+}
+
+function looksLikeReportPix(value: string) {
+  const key = normalizeReportPix(value);
+  const numeric = key.replace(/[().\s/-]/g, "");
+  return /^(?:\d{10,11}|\d{14}|\+55\d{10,11})$/.test(numeric)
+    || /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(key)
+    || /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(key);
+}
+
 function PeopleReportSection() {
   const transactions = useTransactions();
   const installments = useInstallments();
@@ -200,14 +212,18 @@ function PeopleReportSection() {
   const { data: people = [] } = usePeople();
   const [selectedPerson, setSelectedPerson] = useState<string>("");
   const [open, setOpen] = useLsBool("reportSection", true);
-  const [pixNote, setPixNote] = useState(() => {
+  const [reportMessage, setReportMessage] = useState("");
+  const [pixKey, setPixKey] = useState(() => {
     if (typeof window === "undefined") return "";
-    return window.localStorage.getItem("report:pixNote") || "";
+    const saved = window.localStorage.getItem("report:pixKey");
+    if (saved !== null) return saved;
+    const legacy = window.localStorage.getItem("report:pixNote") || "";
+    return looksLikeReportPix(legacy) ? normalizeReportPix(legacy) : "";
   });
 
   useEffect(() => {
-    if (typeof window !== "undefined") window.localStorage.setItem("report:pixNote", pixNote);
-  }, [pixNote]);
+    if (typeof window !== "undefined") window.localStorage.setItem("report:pixKey", pixKey);
+  }, [pixKey]);
 
   const now = new Date();
   const [reportMode, setReportMode] = useState<"all" | "month">("month");
@@ -339,12 +355,36 @@ function PeopleReportSection() {
       doc.text(value, x + 6, cardY + 16);
     });
 
-    // ===== Callout de Mensagem (PIX) — logo abaixo do Total Geral =====
-    let afterPixY = cardY + cardH + 6;
-    if (pixNote) {
-      const pixValue = pixNote.replace(/^\s*pix\s*:?\s*/i, "").trim();
-      const boxY = cardY + cardH + 6;
-      const boxH = 24;
+    let afterNotesY = cardY + cardH + 6;
+    const message = reportMessage.trim();
+    if (message) {
+      const boxY = afterNotesY;
+      doc.setFont("helvetica", "normal");
+      doc.setFontSize(10);
+      const lines = doc.splitTextToSize(message, pageW - 42);
+      const boxH = 16 + (lines.length - 1) * 5;
+      doc.setFillColor(239, 246, 255);
+      doc.setDrawColor(147, 197, 253);
+      doc.setLineWidth(0.4);
+      doc.roundedRect(14, boxY, pageW - 28, boxH, 2, 2, "FD");
+      doc.setFont("helvetica", "bold");
+      doc.setFontSize(9);
+      doc.setTextColor(30, 64, 175);
+      doc.text("MENSAGEM", 20, boxY + 6);
+      doc.setFont("helvetica", "normal");
+      doc.setFontSize(10);
+      doc.setTextColor(30, 41, 59);
+      doc.text(lines, 20, boxY + 12, { lineHeightFactor: 1.4 });
+      afterNotesY = boxY + boxH + 6;
+    }
+
+    const pixValue = normalizeReportPix(pixKey);
+    if (pixValue) {
+      const boxY = afterNotesY;
+      doc.setFont("helvetica", "bold");
+      doc.setFontSize(11);
+      const pixLines = doc.splitTextToSize("PIX: " + pixValue, pageW - 42) as string[];
+      const boxH = 24 + (pixLines.length - 1) * 5;
       doc.setFillColor(254, 242, 242);
       doc.setDrawColor(220, 38, 38);
       doc.setLineWidth(0.4);
@@ -360,27 +400,20 @@ function PeopleReportSection() {
       const yText = boxY + 15;
       doc.setFont("helvetica", "bold");
       doc.setFontSize(11);
-      doc.setTextColor(120, 120, 120);
-      const label = "PIX: ";
-      doc.text(label, 20, yText);
-      const labelW = doc.getTextWidth(label);
-
       doc.setTextColor(220, 38, 38);
-      doc.text(pixValue, 20 + labelW, yText);
-      const valueW = doc.getTextWidth(pixValue);
-      const escaped = pixValue.replace(/\\/g, "\\\\").replace(/"/g, '\\"');
-      try {
-        (doc as any).link(20 + labelW, yText - 4, valueW, 6, {
-          url: `javascript:app.setClipboard("${escaped}");app.alert("Chave PIX copiada!");`,
+      doc.text(pixLines, 20, yText, { lineHeightFactor: 1.3 });
+      pixLines.forEach((line, i) => {
+        doc.link(20, yText - 4 + i * 5, doc.getTextWidth(line), 5, {
+          url: `javascript:app.setClipboard(${JSON.stringify(pixValue)});app.alert("Chave PIX copiada!");`,
         });
-      } catch {}
+      });
 
       doc.setFont("helvetica", "italic");
       doc.setFontSize(7);
       doc.setTextColor(120, 120, 120);
-      doc.text("(toque na chave acima para copiar)", 20, yText + 5);
+      doc.text("(toque na chave acima para copiar)", 20, boxY + boxH - 4);
 
-      afterPixY = boxY + boxH + 6;
+      afterNotesY = boxY + boxH + 6;
     }
 
     const tableData = data.map(d => [
@@ -393,7 +426,7 @@ function PeopleReportSection() {
     ]);
 
     autoTable(doc, {
-      startY: afterPixY,
+      startY: afterNotesY,
       head: [["Data", "Tipo", "Descrição", "Parc.", "Valor", "Status"]],
       body: tableData,
       foot: [["", "", "", "TOTAL", brl(totalGeral), ""]],
@@ -524,7 +557,10 @@ function PeopleReportSection() {
           <div className="grid grid-cols-1 md:grid-cols-4 gap-3 items-end">
             <div className="space-y-1.5">
               <Label>Pessoa</Label>
-              <Select value={selectedPerson} onValueChange={setSelectedPerson}>
+              <Select value={selectedPerson} onValueChange={value => {
+                setSelectedPerson(value);
+                setReportMessage("");
+              }}>
                 <SelectTrigger><SelectValue placeholder="Selecione..." /></SelectTrigger>
                 <SelectContent>
                   {peopleOptions.map(name => <SelectItem key={name} value={name}>{name}</SelectItem>)}
@@ -565,11 +601,23 @@ function PeopleReportSection() {
             )}
           </div>
           <div className="space-y-1.5">
-            <Label>Mensagem</Label>
-            <Input 
-              value={pixNote} 
-              onChange={(e) => setPixNote(e.target.value)} 
-              placeholder="Digite um aviso ou informação adicional..."
+            <Label htmlFor="report-message">Mensagem</Label>
+            <Input
+              id="report-message"
+              value={reportMessage}
+              onChange={(e) => setReportMessage(e.target.value)}
+              maxLength={300}
+              placeholder="Digite um aviso para o relatório..."
+            />
+          </div>
+          <div className="space-y-1.5">
+            <Label htmlFor="report-pix-key">Chave Pix</Label>
+            <Input
+              id="report-pix-key"
+              value={pixKey}
+              onChange={(e) => setPixKey(e.target.value)}
+              maxLength={128}
+              placeholder="Digite a chave Pix para pagamento..."
             />
           </div>
           <div className="flex flex-wrap gap-2">
