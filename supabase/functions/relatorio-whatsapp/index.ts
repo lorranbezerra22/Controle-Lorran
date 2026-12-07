@@ -3,6 +3,8 @@ import { createClient, type SupabaseClient } from "npm:@supabase/supabase-js@2.1
 const functionName = "relatorio-whatsapp";
 const bucket = "relatorios-whatsapp";
 const maxPdfSize = 8 * 1024 * 1024;
+const maxAliasLength = 30;
+const aliasPrefix = "relatorio-";
 const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const months = ["jan", "fev", "mar", "abr", "mai", "jun", "jul", "ago", "set", "out", "nov", "dez"];
 const cors = {
@@ -17,12 +19,33 @@ function errorResponse(error: string, status: number) {
   return Response.json({ error }, { status, headers: responseHeaders });
 }
 
+function reportAliases(name: string, monthYear: string, shareId: string) {
+  const period = `-${monthYear}`;
+  const maxNameLength = maxAliasLength - aliasPrefix.length - period.length;
+  const shareKey = shareId.replaceAll("-", "");
+  const suffixLength = Math.max(5, Math.min(8, maxNameLength - name.length - 1));
+  const suffixes = ["", `-${shareKey.slice(0, suffixLength)}`, `-${shareKey.slice(-suffixLength)}`];
+
+  return suffixes.map((suffix) => {
+    const shortName = name.slice(0, maxNameLength - suffix.length).replace(/-+$/, "");
+    return `${aliasPrefix}${shortName}${suffix}${period}`;
+  });
+}
+
 async function redirectTarget(link: string) {
-  const response = await fetch(link, { redirect: "manual", signal: AbortSignal.timeout(7000) });
+  // Give each check a fresh cache key so a lookup before creation cannot cache
+  // a 404 for the URL shared with the recipient.
+  const checkUrl = new URL(link);
+  const checkKey = "report_check";
+  const checkValue = crypto.randomUUID();
+  checkUrl.searchParams.set(checkKey, checkValue);
+  const response = await fetch(checkUrl, { redirect: "manual", signal: AbortSignal.timeout(7000) });
   const location = response.headers.get("location");
   await response.body?.cancel();
   if (response.status >= 300 && response.status < 400 && location) {
-    return new URL(location, link);
+    const target = new URL(location, checkUrl);
+    if (target.searchParams.get(checkKey) === checkValue) target.searchParams.delete(checkKey);
+    return target;
   }
   return null;
 }
@@ -157,9 +180,7 @@ Deno.serve(async (request) => {
     if (uploadError) return errorResponse("Não foi possível guardar o PDF. Tente novamente.", 502);
 
     const destination = new URL(`/functions/v1/${functionName}/${file}`, supabaseUrl).href;
-    const shareKey = share.id.replaceAll("-", "");
-    for (const suffix of ["", `-${shareKey.slice(0, 8)}`, `-${shareKey.slice(0, 16)}`]) {
-      const alias = `relatorio-${name}${suffix}-${monthYear}`;
+    for (const alias of reportAliases(name, monthYear, share.id)) {
       const shortened = await createShortLink(alias, destination, apiToken);
       if ("error" in shortened) return errorResponse(shortened.error, shortened.status);
       if ("link" in shortened) return Response.json({ link: shortened.link }, { headers: responseHeaders });
