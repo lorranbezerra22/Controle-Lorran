@@ -17,17 +17,24 @@ function errorResponse(error: string, status: number) {
   return Response.json({ error }, { status, headers: responseHeaders });
 }
 
-async function redirectsTo(link: string, destination: string) {
+async function redirectTarget(link: string) {
   const response = await fetch(link, { redirect: "manual", signal: AbortSignal.timeout(7000) });
   const location = response.headers.get("location");
   await response.body?.cancel();
-  return response.status >= 300 && response.status < 400 && location === destination;
+  if (response.status >= 300 && response.status < 400 && location) {
+    return new URL(location, link);
+  }
+  return null;
 }
 
 async function createShortLink(alias: string, destination: string, apiToken: string):
-  Promise<{ link: string } | { error: string; status: number }> {
+  Promise<{ link: string } | { occupied: true } | { error: string; status: number }> {
   const link = `https://tinyurl.com/${alias}`;
-  if (await redirectsTo(link, destination)) return { link };
+  const current = await redirectTarget(link);
+  if (current?.href === destination) return { link };
+  if (current && current.hostname !== "tinyurl.com" && current.hostname !== "www.tinyurl.com") {
+    return { occupied: true };
+  }
 
   const response = await fetch("https://api.tinyurl.com/create", {
     method: "POST",
@@ -39,12 +46,22 @@ async function createShortLink(alias: string, destination: string, apiToken: str
     body: JSON.stringify({ url: destination, domain: "tinyurl.com", alias }),
     signal: AbortSignal.timeout(8000),
   });
-  await response.body?.cancel();
-
-  // Another request may have created this same alias while this request was in flight.
-  if (await redirectsTo(link, destination)) return { link };
-  if (response.status === 409 || response.status === 422) {
-    return { error: "O nome personalizado do relatório está indisponível no TinyURL.", status: 409 };
+  const result: { errors?: unknown } | null = await response.json().catch(() => null);
+  // TinyURL uses 422 for several validation errors, including an occupied alias.
+  const aliasTaken = response.status === 409 || (response.status === 422 &&
+    Array.isArray(result?.errors) && result.errors.some((message) =>
+      typeof message === "string" && /alias.*(?:not available|unavailable|already|taken|in use|exists)/i.test(message)
+    ));
+  if (response.ok || aliasTaken) {
+    // A concurrent request may have registered this report's link first.
+    if ((await redirectTarget(link))?.href === destination) return { link };
+    if (aliasTaken) return { occupied: true };
+  }
+  if (response.status === 400 || response.status === 422) {
+    return { error: "O TinyURL recusou os dados do link para este PDF.", status: 502 };
+  }
+  if (response.status === 401 || response.status === 403) {
+    return { error: "O TinyURL não autorizou a criação do link.", status: 502 };
   }
   if (response.status === 429) {
     return { error: "O TinyURL atingiu o limite de solicitações. Tente novamente mais tarde.", status: 429 };
@@ -125,7 +142,7 @@ Deno.serve(async (request) => {
     const name = person.name.normalize("NFD").replace(/\p{M}/gu, "").toLowerCase()
       .replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "");
     if (!name) return errorResponse("Use letras ou números no nome da pessoa para gerar o link", 422);
-    const alias = `relatorio-${name}-${months[Number(period.slice(5, 7)) - 1]}${period.slice(2, 4)}`;
+    const monthYear = `${months[Number(period.slice(5, 7)) - 1]}${period.slice(2, 4)}`;
 
     // Keep one opaque PDF URL per person and month, even when the report is reissued.
     const { error: reserveError } = await client.from("relatorios_whatsapp")
@@ -140,10 +157,15 @@ Deno.serve(async (request) => {
     if (uploadError) return errorResponse("Não foi possível guardar o PDF. Tente novamente.", 502);
 
     const destination = new URL(`/functions/v1/${functionName}/${file}`, supabaseUrl).href;
-    const shortened = await createShortLink(alias, destination, apiToken);
-    if ("error" in shortened) return errorResponse(shortened.error, shortened.status);
+    const shareKey = share.id.replaceAll("-", "");
+    for (const suffix of ["", `-${shareKey.slice(0, 8)}`, `-${shareKey.slice(0, 16)}`]) {
+      const alias = `relatorio-${name}${suffix}-${monthYear}`;
+      const shortened = await createShortLink(alias, destination, apiToken);
+      if ("error" in shortened) return errorResponse(shortened.error, shortened.status);
+      if ("link" in shortened) return Response.json({ link: shortened.link }, { headers: responseHeaders });
+    }
 
-    return Response.json({ link: shortened.link }, { headers: responseHeaders });
+    return errorResponse("Os endereços personalizados deste relatório estão ocupados no TinyURL.", 409);
   } catch {
     return errorResponse("Não foi possível preparar o relatório. Tente novamente.", 502);
   }

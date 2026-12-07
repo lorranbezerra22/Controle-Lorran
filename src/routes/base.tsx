@@ -485,6 +485,8 @@ function PeopleReportSection() {
       const month = new Intl.DateTimeFormat("pt-BR", { month: "long" }).format(new Date(reportY, reportM, 1));
       const period = `${month[0].toUpperCase()}${month.slice(1)}/${reportY}`;
       const message = [
+        "Olá! Aqui é o Agente Financeiro do Lorran. Vim enviar o seu relatório.",
+        "",
         `Relatório: ${period} — ${person.name}`,
         `Total em aberto: ${brl(report.totalPend).replace(/\u00a0/g, " ")}`,
         `Link: ${data.link}`,
