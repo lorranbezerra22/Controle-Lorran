@@ -21,7 +21,7 @@ import {
   type RecurringAccount,
   type RecurringTemplate,
 } from "@/lib/recurring-templates";
-import { brl, fmtDate } from "@/lib/format";
+import { brl, fmtDate, monthLabel } from "@/lib/format";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -46,6 +46,13 @@ export function RecurringCardBox({ cards, cats, invoiceMonth, onCreated }: Props
   const [loadFailed, setLoadFailed] = useState(false);
   const templates = account?.templates ?? [];
   const [targetMonth, setTargetMonth] = useState(invoiceMonth);
+  const [targetYear, targetMonthNumber] = targetMonth.split("-");
+  const currentYear = new Date().getFullYear();
+  const invoiceYears = [...new Set([
+    ...Array.from({ length: 5 }, (_, i) => String(currentYear - 2 + i)),
+    targetYear,
+    ...templates.flatMap((template) => template.confirmedMonths.map((month) => month.slice(0, 4))),
+  ])].filter((year) => /^\d{4}$/.test(year)).sort();
   const [saving, setSaving] = useState(false);
   const [editingId, setEditingId] = useState<string | null>(null);
   const [formExpanded, setFormExpanded] = useState(false);
@@ -423,16 +430,29 @@ export function RecurringCardBox({ cards, cats, invoiceMonth, onCreated }: Props
               <span className="grid h-9 w-9 shrink-0 place-items-center rounded-lg bg-primary/10 text-primary">
                 <CalendarDays aria-hidden="true" className="h-4 w-4" />
               </span>
-              <div className="min-w-0 flex-1">
-                <Label htmlFor="planned-invoice-month" className="text-xs">Mês da fatura</Label>
-                <Input
-                  id="planned-invoice-month"
-                  type="month"
-                  value={targetMonth}
-                  disabled={saving}
-                  onChange={(event) => setTargetMonth(event.target.value)}
-                  className="mt-1 h-9 w-full min-w-0 sm:w-auto"
-                />
+              <div className="grid min-w-0 flex-1 grid-cols-[minmax(0,1fr)_5.25rem] gap-2">
+                <div className="min-w-0 space-y-1">
+                  <Label htmlFor="planned-invoice-month" className="text-xs">Mês da fatura</Label>
+                  <Select value={targetMonthNumber} disabled={saving}
+                    onValueChange={(month) => setTargetMonth(`${targetYear}-${month}`)}>
+                    <SelectTrigger id="planned-invoice-month" className="min-w-0"><SelectValue /></SelectTrigger>
+                    <SelectContent>
+                      {Array.from({ length: 12 }, (_, i) => (
+                        <SelectItem key={i} value={String(i + 1).padStart(2, "0")}>{monthLabel(i)}</SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                </div>
+                <div className="space-y-1">
+                  <Label htmlFor="planned-invoice-year" className="text-xs">Ano</Label>
+                  <Select value={targetYear} disabled={saving}
+                    onValueChange={(year) => setTargetMonth(`${year}-${targetMonthNumber}`)}>
+                    <SelectTrigger id="planned-invoice-year"><SelectValue /></SelectTrigger>
+                    <SelectContent>
+                      {invoiceYears.map((year) => <SelectItem key={year} value={year}>{year}</SelectItem>)}
+                    </SelectContent>
+                  </Select>
+                </div>
               </div>
             </div>
             {account && targetMonth && (
