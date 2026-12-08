@@ -145,7 +145,7 @@ export function ResgatesPage() {
       </div>
 
       <Dialog open={showForm} onOpenChange={setShowForm}>
-        <DialogContent className="max-w-3xl max-h-[90vh] overflow-y-auto">
+        <DialogContent className="max-w-3xl">
           <DialogHeader>
             <DialogTitle>Novo Resgate</DialogTitle>
             <DialogDescription>Registre pontos usados em viagem ou dinheiro.</DialogDescription>

@@ -450,15 +450,9 @@ function FinanceiroPage() {
 
       {/* Drill-down dialog (Padronizado com o Dashboard) */}
       <Dialog open={!!openCat} onOpenChange={(o) => !o && setOpenCat(null)}>
-        <DialogContent className="max-w-3xl max-h-[85vh] overflow-y-auto p-0 border-border bg-gradient-to-br from-card via-card to-card/40">
-          <div className="absolute inset-0 opacity-[0.04] pointer-events-none rounded-lg" style={{ backgroundImage: "radial-gradient(circle at 1px 1px, var(--foreground) 1px, transparent 0)", backgroundSize: "22px 22px" }} />
-          <div className="relative px-6 py-5 border-b border-border/60">
-            <div className="flex items-center gap-2 mb-2">
-              <span className="w-1.5 h-1.5 rounded-full bg-primary animate-pulse" />
-              <span className="text-[10px] uppercase tracking-[0.2em] text-primary">Detalhamento · {selM === "all" ? "Todos os meses" : MESES[selM]} {selY === "all" ? "" : selY}</span>
-            </div>
-            <DialogHeader className="space-y-1">
-              <DialogTitle className="flex items-center gap-3 text-lg">
+        <DialogContent layout="flush" className="max-w-3xl">
+          <DialogHeader eyebrow={<span>Detalhamento · {selM === "all" ? "Todos os meses" : MESES[selM]} {selY === "all" ? "" : selY}</span>}>
+              <DialogTitle className="flex flex-wrap items-center gap-3">
                 {openCat && (
                   <span className="w-9 h-9 rounded-lg flex items-center justify-center border border-border/50 text-base" style={{ background: `color-mix(in oklab, ${colorFromString(openCat.icon || openCat.name)} 15%, transparent)` }}>
                     {openCat.icon ?? "💰"}
@@ -471,8 +465,7 @@ function FinanceiroPage() {
               </DialogTitle>
               <DialogDescription className="text-xs">Conforme os filtros ativos no período selecionado</DialogDescription>
             </DialogHeader>
-          </div>
-          <div className="relative px-6 py-4">
+          <div className="p-4 sm:p-6">
             {openCat && <CategoryDetail cat={openCat} cardsById={new Map(cards.map(c => [c.id, c]))} />}
           </div>
         </DialogContent>
@@ -480,8 +473,7 @@ function FinanceiroPage() {
 
       {/* Drill-down unificado por KPI (Receitas, Despesas, Balanço, Liquidado, Pendente) */}
       <Dialog open={openKpi !== null} onOpenChange={(o) => !o && setOpenKpi(null)}>
-        <DialogContent className="max-w-3xl max-h-[85vh] overflow-y-auto p-0 border-border bg-gradient-to-br from-card via-card to-card/40">
-          <div className="absolute inset-0 opacity-[0.04] pointer-events-none rounded-lg" style={{ backgroundImage: "radial-gradient(circle at 1px 1px, var(--foreground) 1px, transparent 0)", backgroundSize: "22px 22px" }} />
+        <DialogContent layout="flush" className="max-w-3xl">
           {(() => {
             const cfg = {
               receitas: { title: "Histórico de Receitas", icon: <TrendingUp className="w-5 h-5" />, color: "text-success", filter: (t: any) => t.kind === "income" },
@@ -500,13 +492,8 @@ function FinanceiroPage() {
             
             return (
               <>
-                <div className="relative px-6 py-5 border-b border-border/60">
-                  <div className="flex items-center gap-2 mb-2">
-                    <span className="w-1.5 h-1.5 rounded-full bg-primary animate-pulse" />
-                    <span className="text-[10px] uppercase tracking-[0.2em] text-primary">Detalhamento · {selM === "all" ? "Todos os meses" : MESES[selM]} {selY === "all" ? "" : selY}</span>
-                  </div>
-                  <DialogHeader className="space-y-1">
-                    <DialogTitle className="flex items-center gap-3 text-lg">
+                <DialogHeader eyebrow={<span>Detalhamento · {selM === "all" ? "Todos os meses" : MESES[selM]} {selY === "all" ? "" : selY}</span>}>
+                    <DialogTitle className="flex flex-wrap items-center gap-3">
                       <div className={`w-9 h-9 rounded-lg flex items-center justify-center border border-border/50 bg-background/60 backdrop-blur ${c?.color}`}>
                         {c?.icon}
                       </div>
@@ -514,9 +501,8 @@ function FinanceiroPage() {
                     </DialogTitle>
                     <DialogDescription className="text-xs">Visualizando {items.length} registro(s) conforme filtros ativos</DialogDescription>
                   </DialogHeader>
-                </div>
 
-                <div className="relative px-6 py-4 space-y-4">
+                <div className="space-y-4 p-4 sm:p-6">
                   <div className="grid grid-cols-3 gap-2">
                     <div className="rounded-xl border border-border/60 bg-background/40 backdrop-blur px-3 py-2">
                       <div className="text-[9px] uppercase tracking-wider text-muted-foreground flex items-center gap-1">Total</div>

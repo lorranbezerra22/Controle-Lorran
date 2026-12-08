@@ -219,18 +219,15 @@ export function InvoiceExportDialog({ installments, cats }: Props) {
         </Button>
       </DialogTrigger>
 
-      <DialogContent className="max-h-[90vh] max-w-5xl overflow-y-auto rounded-2xl p-0">
-        <DialogHeader className="border-b border-border bg-card px-6 py-5">
-          <p className="text-[10px] font-bold uppercase tracking-[0.2em] text-primary">
-            Rascunho da fatura
-          </p>
-          <DialogTitle className="mt-1 text-xl">Revise e exporte os lançamentos</DialogTitle>
+      <DialogContent layout="flush" className="max-w-5xl">
+        <DialogHeader eyebrow="Rascunho da fatura">
+          <DialogTitle>Revise e exporte os lançamentos</DialogTitle>
           <DialogDescription>
             Banco, cartão, datas e parcelas vêm preenchidos. Ajuste os campos do lançamento e distribua o valor entre pessoas antes de baixar.
           </DialogDescription>
         </DialogHeader>
 
-        <div className="space-y-4 px-6 py-5">
+        <div className="space-y-4 p-4 sm:p-6">
           {draft.map((item) => {
             const itemTotal = item.allocations.reduce(
               (sum, allocation) => sum + Number(allocation.amount || 0),

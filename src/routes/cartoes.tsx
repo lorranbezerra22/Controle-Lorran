@@ -1375,7 +1375,7 @@ function CartoesPage() {
             <Dialog open={newCardOpen} onOpenChange={setNewCardOpen}>
               <DialogTrigger asChild><Button variant="outline" size="sm" className="rounded-full"><Plus className="w-4 h-4 mr-1" /> Novo cartão</Button></DialogTrigger>
               <DialogContent>
-                <DialogHeader><DialogTitle>Novo cartão</DialogTitle></DialogHeader>
+                <DialogHeader eyebrow="Cartões"><DialogTitle>Novo cartão</DialogTitle></DialogHeader>
                 <CardForm onDone={() => { setNewCardOpen(false); invalidate("cards"); }} />
               </DialogContent>
             </Dialog>
@@ -1383,8 +1383,8 @@ function CartoesPage() {
 
             <Dialog open={newPurchaseOpen} onOpenChange={setNewPurchaseOpen}>
               <DialogTrigger asChild><Button size="sm" className="rounded-full shadow-md" disabled={cards.length === 0}><Plus className="w-4 h-4 mr-1" /> Nova compra</Button></DialogTrigger>
-              <DialogContent className="max-h-[85vh] overflow-y-auto">
-                <DialogHeader><DialogTitle>Nova compra no cartão</DialogTitle></DialogHeader>
+              <DialogContent className="max-w-3xl">
+                <DialogHeader eyebrow="Cartões"><DialogTitle>Nova compra no cartão</DialogTitle></DialogHeader>
 
                 <PurchaseForm cards={cards} cats={cats} onDone={() => { setNewPurchaseOpen(false); invalidate("installments"); }} />
               </DialogContent>
@@ -1991,14 +1991,14 @@ function CartoesPage() {
 
 
       <Dialog open={!!showProgressInfo} onOpenChange={(o) => !o && setShowProgressInfo(null)}>
-        <DialogContent className="max-w-xl overflow-hidden rounded-2xl border-border bg-background p-0 shadow-2xl">
-          <DialogHeader className="border-b border-border bg-card px-6 py-5">
-            <div className="flex items-center justify-between gap-4">
+        <DialogContent layout="flush" className="max-w-xl">
+          <DialogHeader>
+            <div className="flex flex-wrap items-center justify-between gap-3">
               <div>
                 <p className="text-[10px] font-bold uppercase tracking-[0.2em] text-primary">
                   Cartão
                 </p>
-                <DialogTitle className="mt-1 text-xl">Histórico de pagamentos</DialogTitle>
+                <DialogTitle>Histórico de pagamentos</DialogTitle>
               </div>
               <div className="rounded-xl bg-primary/10 px-3 py-2 text-right">
                 <p className="text-[10px] uppercase tracking-wider text-muted-foreground">
@@ -2017,7 +2017,7 @@ function CartoesPage() {
               .sort((a: any, b: any) => new Date(b.posted_at || b.created_at).getTime() - new Date(a.posted_at || a.created_at).getTime());
 
             return (
-              <div className="max-h-[min(720px,calc(100vh-150px))] space-y-5 overflow-y-auto px-6 py-5">
+              <div className="space-y-5 p-4 sm:p-6">
                 {(() => {
                   const total = Number(showProgressInfo.amount || 0);
                   const isEstornoInfo = total < 0;

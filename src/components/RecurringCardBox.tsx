@@ -409,10 +409,9 @@ export function RecurringCardBox({ cards, cats, invoiceMonth, onCreated }: Props
         </Button>
       </DialogTrigger>
 
-      <DialogContent className="max-h-[88dvh] w-[calc(100%_-_1.25rem)] max-w-3xl gap-0 overflow-y-auto rounded-2xl border-border bg-background p-0 shadow-2xl">
-        <DialogHeader className="border-b border-border bg-card px-4 py-4 pr-12 text-left sm:px-6">
-          <p className="text-[10px] font-bold uppercase tracking-[0.2em] text-primary">Cartões</p>
-          <DialogTitle className="text-xl">Compras planejadas</DialogTitle>
+      <DialogContent layout="flush" className="max-w-3xl">
+        <DialogHeader eyebrow="Cartões">
+          <DialogTitle>Compras planejadas</DialogTitle>
           <DialogDescription>
             Guarde a compra uma vez e lance manualmente na fatura de cada mês.
           </DialogDescription>

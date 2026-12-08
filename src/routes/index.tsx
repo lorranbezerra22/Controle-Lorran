@@ -1318,15 +1318,9 @@ function Dashboard() {
 
 
       <Dialog open={!!openCat} onOpenChange={(o) => !o && setOpenCat(null)}>
-        <DialogContent className="max-w-3xl max-h-[85vh] overflow-y-auto p-0 border-border bg-gradient-to-br from-card via-card to-card/40">
-          <div className="absolute inset-0 opacity-[0.04] pointer-events-none rounded-lg" style={{ backgroundImage: "radial-gradient(circle at 1px 1px, var(--foreground) 1px, transparent 0)", backgroundSize: "22px 22px" }} />
-          <div className="relative px-6 py-5 border-b border-border/60">
-            <div className="flex items-center gap-2 mb-2">
-              <span className="w-1.5 h-1.5 rounded-full bg-primary animate-pulse" />
-              <span className="text-[10px] uppercase tracking-[0.2em] text-primary">Detalhamento · {periodLabel}</span>
-            </div>
-            <DialogHeader className="space-y-1">
-              <DialogTitle className="flex items-center gap-3 text-lg">
+        <DialogContent layout="flush" className="max-w-3xl">
+          <DialogHeader eyebrow={<span>Detalhamento · {periodLabel}</span>}>
+              <DialogTitle className="flex flex-wrap items-center gap-3">
                 {openCat && (
                   <span className="w-9 h-9 rounded-lg flex items-center justify-center border border-border/50" style={{ color: colorFromString(openCat.name), background: `color-mix(in oklab, ${colorFromString(openCat.name)} 15%, transparent)` }}>
                     <CategoryIcon name={openCat.name} className="w-4 h-4" />
@@ -1336,15 +1330,14 @@ function Dashboard() {
               </DialogTitle>
               <DialogDescription className="text-xs">Conforme os filtros ativos</DialogDescription>
             </DialogHeader>
-          </div>
-          <div className="relative px-6 py-4">
+          <div className="p-4 sm:p-6">
             {openCat && <CategoryDetail cat={openCat} cardsById={cardsById} />}
           </div>
         </DialogContent>
       </Dialog>
 
       <Dialog open={openPersonDetail !== null} onOpenChange={(open) => !open && setOpenPersonDetail(null)}>
-        <DialogContent className="max-w-5xl max-h-[85vh] overflow-y-auto">
+        <DialogContent className="max-w-5xl">
           <DialogHeader>
             <DialogTitle>Despesas de {openPersonDetail}</DialogTitle>
             <DialogDescription>

@@ -266,7 +266,7 @@ function GanhosTab() {
       )}
 
       <Dialog open={!!detailsProgramId} onOpenChange={(o) => !o && setDetailsProgramId(null)}>
-        <DialogContent className="max-w-2xl max-h-[85vh] overflow-y-auto">
+        <DialogContent className="max-w-2xl">
           {detailsProgram && (
             <>
               <DialogHeader>
@@ -564,7 +564,7 @@ function TransferenciasTab() {
       )}
 
       <Dialog open={showForm} onOpenChange={setShowForm}>
-        <DialogContent className="max-w-3xl max-h-[90vh] overflow-y-auto">
+        <DialogContent className="max-w-3xl">
           <DialogHeader>
             <DialogTitle>Nova Transferência</DialogTitle>
             <DialogDescription>Fidelidade → Milhagem com bônus.</DialogDescription>
@@ -882,7 +882,7 @@ export function ClubeTab() {
       )}
 
       <Dialog open={showForm} onOpenChange={(o) => { if (!saving) { setShowForm(o); if (!o) setEditingId(null); } }}>
-        <DialogContent className="max-w-3xl max-h-[90vh] overflow-y-auto">
+        <DialogContent className="max-w-3xl">
           <DialogHeader>
             <DialogTitle>{editingId ? "Editar Clube" : "Novo Clube"}</DialogTitle>
             <DialogDescription>Informe o plano e as datas previstas de crédito. A cobrança fica como referência do contrato.</DialogDescription>
@@ -1081,7 +1081,7 @@ function ClubeDetailsDialog({ sid, onClose, onEdit, onDeleteSeries }: { sid: str
 
   return (
     <Dialog open={!!sid} onOpenChange={(o) => !o && onClose()}>
-      <DialogContent className="max-w-2xl max-h-[85vh] overflow-y-auto">
+      <DialogContent className="max-w-2xl">
         <DialogHeader>
           <DialogTitle className="flex items-center gap-2">
             <span className="w-2 h-6" style={{ background: brandColor(program?.name, program?.color ?? "#999") }} />

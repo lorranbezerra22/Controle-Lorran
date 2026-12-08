@@ -226,3 +226,16 @@
 .tech-panel > * {
   position: relative;
 }
+
+/* Inset forms use the same edge-to-edge heading as Compras planejadas. */
+.crm-modal-scroll[data-layout="inset"] > .crm-modal-header:first-child {
+  margin-inline: -1rem;
+  margin-top: -1rem;
+}
+
+@media (min-width: 40rem) {
+  .crm-modal-scroll[data-layout="inset"] > .crm-modal-header:first-child {
+    margin-inline: -1.5rem;
+    margin-top: -1.5rem;
+  }
+}

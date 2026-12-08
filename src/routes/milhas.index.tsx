@@ -445,7 +445,7 @@ function MilhasDashboard() {
         )}
       </section>
       <Dialog open={!!detailsProgramId} onOpenChange={(o) => !o && setDetailsProgramId(null)}>
-        <DialogContent className="max-w-2xl max-h-[85vh] overflow-y-auto">
+        <DialogContent className="max-w-2xl">
           {detailsProgram && (
             <>
               <DialogHeader>

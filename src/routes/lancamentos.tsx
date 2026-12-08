@@ -701,20 +701,18 @@ function LancamentosPage() {
         </DialogContent>
       </Dialog>
       <Dialog open={!!paying} onOpenChange={(o) => !o && setPaying(null)}>
-        <DialogContent className="max-w-md p-0 overflow-hidden border-border/60 bg-gradient-to-b from-card to-background shadow-2xl">
+        <DialogContent layout="flush" className="max-w-md">
           {paying && (
             <div>
-              <div className="px-6 pt-6 pb-4 border-b border-border/50 bg-gradient-to-br from-primary/10 via-transparent to-transparent">
-                <DialogHeader className="space-y-1">
-                  <div className="flex items-center justify-between">
-                    <DialogTitle className="text-lg font-semibold tracking-tight">{paying.kind === "income" ? "Confirmar Recebimento" : "Antecipar Pagamento"}</DialogTitle>
+                <DialogHeader eyebrow="Lançamentos">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <DialogTitle>{paying.kind === "income" ? "Confirmar Recebimento" : "Antecipar Pagamento"}</DialogTitle>
                     <Badge variant="outline" className="text-[10px] uppercase tracking-wider font-bold">{paying.kind === "income" ? "Receita" : "Lançamento"}</Badge>
                   </div>
                   <p className="text-xs text-muted-foreground">Revise os detalhes antes de confirmar</p>
                 </DialogHeader>
-              </div>
 
-              <div className="px-6 py-5 space-y-5">
+              <div className="space-y-5 p-4 sm:p-6">
                 <div className="rounded-xl border border-border/60 p-4 bg-muted/30">
                   <div className="text-[11px] uppercase tracking-wider text-muted-foreground mb-1">Lançamento</div>
                   <div className="font-medium text-sm">{paying.description}</div>
