@@ -1,3 +1,4 @@
+import { PageHeader } from "@/components/PageHeader";
 import { createFileRoute } from "@tanstack/react-router";
 import { useMemo, useRef, useState } from "react";
 import { useMilhasData } from "@/context/MilhasDataContext";
@@ -11,7 +12,12 @@ import { dataSaoPaulo, formatarDataCredito, isPendingEarning, somarMeses, type P
 import { toast } from "sonner";
 
 export const Route = createFileRoute("/milhas/ganhos")({
-  component: RegistrosPage,
+  component: () => (
+    <div className="space-y-6">
+      <PageHeader icon={ArrowRight} eyebrow="CRM Milhas" title="Ganhos e transferências" subtitle="Acompanhe entradas de pontos e transferências bonificadas" />
+      <RegistrosPage />
+    </div>
+  ),
   head: () => ({ meta: [{ title: "Ganhos & Transferências — CRM Milhas" }] }),
 });
 
@@ -30,12 +36,13 @@ export function RegistrosPage() {
 
   return (
     <div className="space-y-6">
-      <div className="inline-flex gap-2 flex-wrap">
+      <div role="group" aria-label="Tipo de movimento" className="flex flex-wrap gap-2">
         {tabs.map((t) => (
           <button
             key={t.key}
+            type="button" aria-pressed={tab === t.key}
             onClick={() => setTab(t.key)}
-            className={`px-5 py-2 text-sm border rounded-lg transition-colors ${tab === t.key ? "border-primary bg-primary/10 ring-1 ring-primary/40 font-medium text-foreground" : "bg-card border-border text-muted-foreground hover:bg-muted"}`}
+            className={`px-3 py-1.5 text-xs border rounded-full transition-colors focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring ${tab === t.key ? "border-primary/30 bg-primary/10 font-semibold text-primary" : "bg-card border-border text-muted-foreground hover:bg-muted"}`}
           >{t.label}</button>
         ))}
       </div>

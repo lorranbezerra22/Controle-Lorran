@@ -1,8 +1,9 @@
+import { PageHeader } from "@/components/PageHeader";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useState } from "react";
 import { useMilhasData } from "@/context/MilhasDataContext";
 import { brlM, numM, Program, CATEGORY_LABEL, ProgramCategory } from "@/lib/milhas-storage";
-import { Trash2, Edit2, X, Check } from "lucide-react";
+import { Trash2, Edit2, X, Check, Wallet } from "lucide-react";
 import { BankIcon } from "@/components/BankIcon";
 import { brandColor } from "@/lib/banks";
 
@@ -51,9 +52,9 @@ export function ProgramsPage() {
                 <p className="text-xs uppercase tracking-wider text-muted-foreground mt-0.5">{p.category}</p>
                 </div>
               </div>
-              <div className="flex gap-1 opacity-0 group-hover:opacity-100 transition-opacity">
-                <button onClick={() => { setEditingId(p.id); setEditForm(p); }} className="p-1.5 text-muted-foreground hover:text-gold"><Edit2 className="w-3.5 h-3.5" /></button>
-                <button onClick={() => { if (confirm(`Excluir ${p.name}?`)) deleteProgram(p.id); }} className="p-1.5 text-muted-foreground hover:text-destructive"><Trash2 className="w-3.5 h-3.5" /></button>
+              <div className="flex shrink-0 gap-1">
+                <button type="button" aria-label={`Editar ${p.name}`} onClick={() => { setEditingId(p.id); setEditForm(p); }} className="p-1.5 text-muted-foreground hover:text-gold"><Edit2 className="w-3.5 h-3.5" /></button>
+                <button type="button" aria-label={`Excluir ${p.name}`} onClick={() => { if (confirm(`Excluir ${p.name}?`)) deleteProgram(p.id); }} className="p-1.5 text-muted-foreground hover:text-destructive"><Trash2 className="w-3.5 h-3.5" /></button>
               </div>
             </div>
             <div className="space-y-3 pt-4 border-t border-border">
@@ -72,7 +73,8 @@ export function ProgramsPage() {
   ];
 
   return (
-    <div className="space-y-8">
+    <div className="space-y-6">
+      <PageHeader icon={Wallet} eyebrow="CRM Milhas" title="Programas" subtitle="Carteira de fidelidade e milhagem" />
       {groups.map((g) => g.list.length > 0 && (
         <section key={g.key} className="space-y-3">
           <h2 className="text-xs uppercase tracking-wider text-muted-foreground">{CATEGORY_LABEL[g.key]}</h2>

@@ -1,3 +1,5 @@
+import { PageHeader } from "@/components/PageHeader";
+import { Button } from "@/components/ui/button";
 import { createFileRoute } from "@tanstack/react-router";
 import { useState } from "react";
 import { RegistrosPage as GanhosTransfPage, parseClubeNote } from "./milhas.ganhos";
@@ -7,7 +9,7 @@ import { numM } from "@/lib/milhas-storage";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from "@/components/ui/dialog";
 import { MilhasPendencias } from "@/components/MilhasOperacao";
 import { dataSaoPaulo } from "@/lib/milhas-clubes";
-import { Gift } from "lucide-react";
+import { Coins, Gift } from "lucide-react";
 
 export const Route = createFileRoute("/milhas/registros")({
   validateSearch: (search: Record<string, unknown>) => ({
@@ -31,6 +33,7 @@ function RegistrosUnificado() {
 
   return (
     <div className="space-y-6">
+      <PageHeader icon={Coins} eyebrow="CRM Milhas" title="Registros" subtitle="Ganhos, transferências bonificadas e resgates" />
       <MilhasPendencias
         modo="registros"
         creditoId={credito}
@@ -38,23 +41,14 @@ function RegistrosUnificado() {
       />
       <BonusPendenteAlert />
 
-      <div className="inline-flex gap-2 flex-wrap">
-        {tabs.map((t) => {
-          const active = tab === t.key;
-          return (
-            <button
-              key={t.key}
-              onClick={() => setTab(t.key)}
-              className={`px-5 py-2 text-sm border rounded-lg transition-colors ${
-                active
-                  ? "border-primary bg-primary/10 ring-1 ring-primary/40 font-medium text-foreground"
-                  : "bg-card border-border text-muted-foreground hover:bg-muted"
-              }`}
-            >
-              {t.label}
-            </button>
-          );
-        })}
+      <div role="group" aria-label="Tipo de registro" className="flex flex-wrap gap-2 border-b border-border pb-3">
+        {tabs.map((t) => (
+          <Button key={t.key} type="button" size="sm" className="rounded-full"
+            variant={tab === t.key ? "default" : "outline"}
+            aria-pressed={tab === t.key} onClick={() => setTab(t.key)}>
+            {t.label}
+          </Button>
+        ))}
       </div>
 
       {tab === "movimentos" && <GanhosTransfPage />}

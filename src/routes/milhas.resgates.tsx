@@ -1,3 +1,4 @@
+import { PageHeader } from "@/components/PageHeader";
 import { createFileRoute } from "@tanstack/react-router";
 import { DatePicker, MonthPicker } from "@/components/date-picker";
 import { useMemo, useState } from "react";
@@ -11,7 +12,12 @@ import { brandColor } from "@/lib/banks";
 import { toast } from "sonner";
 
 export const Route = createFileRoute("/milhas/resgates")({
-  component: ResgatesPage,
+  component: () => (
+    <div className="space-y-6">
+      <PageHeader icon={Plane} eyebrow="CRM Milhas" title="Resgates" subtitle="Pontos usados em viagens ou convertidos em dinheiro" />
+      <ResgatesPage />
+    </div>
+  ),
   head: () => ({ meta: [{ title: "Resgates — CRM Milhas" }] }),
 });
 

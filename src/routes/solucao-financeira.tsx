@@ -200,7 +200,7 @@ function SolucaoFinanceiraPage() {
         title="Solução Financeira"
         subtitle="Gerencie empréstimos a terceiros, juros, custos e lucro realizado"
         actions={
-          <div className="flex gap-2">
+          <div className="flex flex-wrap gap-2">
             <Button variant="outline" onClick={() => setOpenSim(true)} className="gap-2">
               <Calculator className="h-4 w-4" /> Simulador
             </Button>

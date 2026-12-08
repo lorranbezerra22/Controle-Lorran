@@ -107,7 +107,7 @@ function AnotacoesPage() {
         }
       />
 
-      <div className="grid md:grid-cols-[280px_1fr] gap-4">
+      <div className="grid grid-cols-[minmax(0,1fr)] gap-4 md:grid-cols-[minmax(200px,280px)_minmax(0,1fr)]">
         <aside
           className="tech-panel overflow-hidden"
           style={{ boxShadow: "var(--shadow-elegant)" }}
@@ -307,12 +307,12 @@ function EditorToolbar({ title, onTitleChange, pinned, onPin, onDelete }: { titl
         value={title}
         onChange={(e) => onTitleChange(e.target.value)}
         placeholder="Título"
-        className="text-lg font-semibold border-0 px-0 focus-visible:ring-0 shadow-none"
+        className="min-w-0 text-lg font-semibold border-0 px-0 focus-visible:ring-0 shadow-none"
       />
-      <button onClick={onPin} title={pinned ? "Desafixar" : "Fixar"} className="w-8 h-8 rounded-md flex items-center justify-center bg-muted text-muted-foreground hover:bg-primary/20 hover:text-primary transition-colors">
+      <button onClick={onPin} title={pinned ? "Desafixar" : "Fixar"} className="w-8 h-8 shrink-0 rounded-md flex items-center justify-center bg-muted text-muted-foreground hover:bg-primary/20 hover:text-primary transition-colors">
         {pinned ? <PinOff className="w-4 h-4" /> : <Pin className="w-4 h-4" />}
       </button>
-      <button onClick={onDelete} className="w-8 h-8 rounded-md flex items-center justify-center bg-muted text-muted-foreground hover:bg-destructive/20 hover:text-destructive transition-colors">
+      <button onClick={onDelete} aria-label="Excluir" className="w-8 h-8 shrink-0 rounded-md flex items-center justify-center bg-muted text-muted-foreground hover:bg-destructive/20 hover:text-destructive transition-colors">
         <Trash2 className="w-4 h-4" />
       </button>
     </div>

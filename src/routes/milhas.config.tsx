@@ -1,9 +1,10 @@
+import { PageHeader } from "@/components/PageHeader";
 import { ClubeTab } from "./milhas.ganhos";
 import { createFileRoute } from "@tanstack/react-router";
 import { useMemo, useState } from "react";
 import { useMilhasData } from "@/context/MilhasDataContext";
 import { CATEGORY_LABEL, ProgramCategory, brlM, numM } from "@/lib/milhas-storage";
-import { Banknote, Plus, Wallet, Trash2 } from "lucide-react";
+import { Banknote, Plus, Wallet, Trash2, Settings2 } from "lucide-react";
 import { BankIcon } from "@/components/BankIcon";
 import { brandColor } from "@/lib/banks";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "@/components/ui/dialog";
@@ -55,7 +56,8 @@ function SettingsPage() {
   };
 
   return (
-    <div className="max-w-6xl space-y-6">
+    <div className="space-y-6">
+      <PageHeader icon={Settings2} eyebrow="CRM Milhas" title="Configurações" subtitle="Programas, saldos, valores por milheiro e clubes de assinatura" />
       <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
         <div className="bg-card border border-border rounded-xl p-4">
           <div className="flex items-center gap-2 mb-1"><Wallet className="w-4 h-4 text-gold" /><p className="text-[10px] uppercase tracking-wider text-muted-foreground">Carteira total</p></div>
@@ -67,8 +69,8 @@ function SettingsPage() {
         </div>
       </div>
 
-      <div className="tech-panel p-6">
-        <div className="flex items-start justify-between gap-3 mb-4">
+      <div className="tech-panel p-4 sm:p-6">
+        <div className="flex flex-wrap items-start justify-between gap-3 mb-4">
           <div>
             <h3 className="font-[var(--font-display)] text-lg">Carteira dos programas</h3>
             <p className="text-sm text-muted-foreground">Saldo (vinculado aos registros), valor por milheiro e patrimônio estimado.</p>
@@ -86,7 +88,7 @@ function SettingsPage() {
             <div key={g.label}>
               <p className="text-xs uppercase tracking-wider text-muted-foreground mb-2">{g.label}</p>
               <div className="border border-border rounded-xl overflow-hidden divide-y divide-border">
-                <div className="hidden md:grid grid-cols-[minmax(0,1fr)_120px_120px_140px_40px] gap-3 px-4 py-2 bg-muted/30 text-[10px] uppercase tracking-wider text-muted-foreground">
+                <div className="hidden lg:grid grid-cols-[minmax(0,1fr)_120px_120px_140px_40px] gap-3 px-4 py-2 bg-muted/30 text-[10px] uppercase tracking-wider text-muted-foreground">
                   <span>Programa</span>
                   <span className="text-right">Pontos</span>
                   <span className="text-right">R$ / 1k</span>
@@ -94,13 +96,18 @@ function SettingsPage() {
                   <span />
                 </div>
                 {g.list.map((p) => (
-                  <div key={p.id} className="grid grid-cols-1 md:grid-cols-[minmax(0,1fr)_120px_120px_140px_40px] gap-3 px-4 py-3 items-center bg-card/40 hover:bg-card/70 transition-colors">
-                    <div className="flex items-center gap-3 min-w-0">
+                  <div key={p.id} className="grid grid-cols-2 lg:grid-cols-[minmax(0,1.5fr)_repeat(3,minmax(0,1fr))_2.5rem] gap-3 px-4 py-3 items-center bg-card/40 hover:bg-card/70 transition-colors">
+                    <div className="col-span-2 flex min-w-0 items-center gap-3 lg:col-span-1">
                       <span className="w-1 h-8 rounded-sm shrink-0" style={{ background: brandColor(p.name, p.color) }} />
                       <BankIcon bank={p.name} size={26} square />
                       <p className="text-sm font-medium truncate">{p.name}</p>
                     </div>
-                    <p className="text-sm tabular-nums text-right text-muted-foreground">{numM(p.balance)}</p>
+                    <div className="text-sm tabular-nums lg:text-right">
+                      <span className="block text-xs text-muted-foreground lg:hidden">Pontos</span>
+                      {numM(p.balance)}
+                    </div>
+                    <label className="block min-w-0">
+                      <span className="mb-1 block text-xs text-muted-foreground lg:sr-only">Valor por milheiro</span>
                     <input
                       type="number"
                       step="0.01"
@@ -110,7 +117,11 @@ function SettingsPage() {
                       disabled={savingId === p.id}
                       className="w-full border border-border px-2 py-1.5 text-sm bg-background rounded-md tabular-nums text-right disabled:opacity-60"
                     />
-                    <p className="text-sm font-semibold text-gold tabular-nums text-right">{brlM((p.balance / 1000) * p.valuePerThousand)}</p>
+                    </label>
+                    <div className="text-sm font-semibold tabular-nums text-primary lg:text-right">
+                      <span className="block text-xs font-normal text-muted-foreground lg:hidden">Patrimônio</span>
+                      {brlM((p.balance / 1000) * p.valuePerThousand)}
+                    </div>
                     <button
                       onClick={() => { if (confirm(`Excluir ${p.name}?`)) deleteProgram(p.id); }}
                       className="p-1.5 text-muted-foreground hover:text-destructive rounded justify-self-end"

@@ -1,3 +1,5 @@
+import { PageHeader } from "@/components/PageHeader";
+import { Input } from "@/components/ui/input";
 import { createFileRoute } from "@tanstack/react-router";
 import { ProtectedShell } from "@/components/ProtectedShell";
 import { useState } from "react";
@@ -576,10 +578,8 @@ function ImportPage() {
 
   return (
     <div className="space-y-6">
-      <div>
-        <h1 className="text-2xl font-bold">Importar planilha</h1>
-        <p className="text-sm text-muted-foreground">Suba o Gestão_Familia.xlsx e mapeie cada aba.</p>
-      </div>
+      <PageHeader icon={FileSpreadsheet} eyebrow="Cartões e lançamentos" title="Importar planilha"
+        subtitle="Revise os dados do arquivo antes de importar." />
 
       <Card>
         <CardHeader>

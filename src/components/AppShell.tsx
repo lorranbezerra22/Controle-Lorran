@@ -31,6 +31,14 @@ const NAV_MILHAS = [
   { to: "/milhas/config", label: "Configurações", icon: SettingsIcon },
 ];
 
+function isActiveSection(pathname: string, to: string) {
+  const path = pathname.replace(/\/+$/, "") || "/";
+  if (path === to) return true;
+  if (to === "/milhas/registros") return ["/milhas/ganhos", "/milhas/resgates"].includes(path);
+  if (to === "/milhas/config") return path === "/milhas/programas";
+  return false;
+}
+
 function WorkspaceSwitcher({ current }: { current: "familia" | "milhas" }) {
   const [open, setOpen] = useState(false);
   const ref = useRef<HTMLDivElement>(null);
@@ -97,14 +105,16 @@ export function AppShell({ children }: { children: React.ReactNode }) {
       <aside className="hidden md:flex w-64 flex-col p-4 border-r border-sidebar-border" style={{ background: "var(--gradient-sidebar)" }}>
         <WorkspaceSwitcher current={workspace} />
 
-        <nav className="flex-1 space-y-1">
+        <nav aria-label="Abas do CRM" className="flex-1 space-y-1">
           {NAV.map((n) => {
-            const active = loc.pathname === n.to;
+            const active = isActiveSection(loc.pathname, n.to);
             const Icon = n.icon;
             return (
               <Link
                 key={n.to}
                 to={n.to}
+                activeOptions={{ exact: true }}
+                aria-current={active ? "page" : undefined}
                 className={cn(
                   "group relative flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm transition-all duration-200",
                   active
@@ -125,7 +135,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                 {active && (
                   <span aria-hidden className="absolute left-0 top-1/2 -translate-y-1/2 h-5 w-1 rounded-r-full" style={{ background: "var(--gradient-primary)" }} />
                 )}
-                <Icon className={cn("w-4 h-4 transition-transform group-hover:scale-110", active && "text-primary-foreground")} />
+                <Icon className={cn("w-4 h-4 transition-transform group-hover:scale-110", active && "text-primary")} />
                 <span className="flex-1 truncate">{n.label}</span>
                 {active && <Sparkles className="w-3 h-3 opacity-70" />}
               </Link>
@@ -165,29 +175,29 @@ export function AppShell({ children }: { children: React.ReactNode }) {
               to={w.path}
               className={cn(
                 "flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs whitespace-nowrap transition-colors",
-                w.id === workspace ? "bg-primary/20 border border-primary/30 text-primary-foreground" : "text-muted-foreground border border-transparent"
+                w.id === workspace ? "bg-primary/15 border border-primary/30 text-foreground font-semibold" : "text-muted-foreground border border-transparent"
               )}
             >
               <span>{w.icon}</span> {w.label}
             </Link>
           ))}
         </div>
-        <div className="md:hidden flex gap-1 p-2 border-b border-border overflow-x-auto bg-sidebar/60 backdrop-blur">
+        <nav aria-label="Abas do CRM" className="md:hidden flex gap-1 p-2 border-b border-border overflow-x-auto bg-sidebar/60 backdrop-blur">
           {NAV.map((n) => {
-            const active = loc.pathname === n.to;
+            const active = isActiveSection(loc.pathname, n.to);
             const Icon = n.icon;
             return (
-              <Link key={n.to} to={n.to} className={cn(
+              <Link key={n.to} to={n.to} activeOptions={{ exact: true }} aria-current={active ? "page" : undefined} className={cn(
                 "flex items-center gap-2 px-3 py-2 rounded-lg text-xs whitespace-nowrap transition-colors",
-                active ? "bg-primary/20 text-primary-foreground border border-primary/30" : "text-muted-foreground hover:bg-sidebar-accent/40"
+                active ? "bg-primary/15 text-foreground font-semibold border border-primary/30" : "text-muted-foreground border border-transparent hover:bg-sidebar-accent/40"
               )}>
-                <Icon className="w-3.5 h-3.5" /> {n.label}
+                <Icon aria-hidden="true" className={cn("w-3.5 h-3.5", active && "text-primary")} /> {n.label}
               </Link>
             );
           })}
-        </div>
+        </nav>
 
-        <main className="flex-1 p-3 sm:p-5 md:p-8 max-w-7xl w-full mx-auto">
+        <main className="min-w-0 flex-1 p-3 sm:p-5 md:p-8 max-w-7xl w-full mx-auto">
           <motion.div key={loc.pathname} initial={{ opacity: 0, y: 6 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.15, ease: "easeOut" }}>
             {children}
           </motion.div>
