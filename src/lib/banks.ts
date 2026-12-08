@@ -13,8 +13,8 @@ export type BankInfo = {
 export const BANKS: BankInfo[] = [
   { id: "nubank", name: "Nubank", color: "#8A05BE", emoji: "💜", domain: "nubank.com.br", logo: "nubank", iconBg: "brand" },
   { id: "itau", name: "Itaú", color: "#EC7000", emoji: "🟧", domain: "itau.com.br", logo: "itau", iconBg: "brand" },
-  { id: "santander", name: "Santander", color: "#EC0000", emoji: "🔴", domain: "santander.com.br", logo: "santander", iconBg: "brand" },
-  { id: "bradesco", name: "Bradesco", color: "#CC092F", emoji: "🅱️", domain: "bradesco.com.br", logo: "bradesco", iconBg: "white" },
+  { id: "santander", name: "Santander", color: "#EC0000", emoji: "🔴", domain: "santander.com.br", logo: "santander", logoUrl: "/bank-logos/santander.png", iconBg: "brand" },
+  { id: "bradesco", name: "Bradesco", color: "#CC092F", emoji: "🅱️", domain: "bradesco.com.br", logo: "bradesco", logoUrl: "/bank-logos/bradesco.svg", iconBg: "white" },
   { id: "bb", name: "Banco do Brasil", color: "#FAE100", emoji: "🟡", domain: "bb.com.br", logo: "bb", iconBg: "brand" },
   { id: "caixa", name: "Caixa", color: "#005CA9", emoji: "🔵", domain: "caixa.gov.br", logo: "caixa", iconBg: "brand" },
   { id: "inter", name: "Inter", color: "#FF7A00", emoji: "🟠", domain: "bancointer.com.br", logo: "inter", iconBg: "brand" },

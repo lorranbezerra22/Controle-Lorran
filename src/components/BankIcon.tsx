@@ -28,7 +28,7 @@ export function BankIcon({ bank, size = 28, square = false, className = "" }: Pr
           width={size}
           height={size}
           onError={() => setFailed(true)}
-          className="w-full h-full object-contain"
+          className={b.logoUrl ? "block h-[64%] w-[64%] object-contain" : "w-full h-full object-contain"}
         />
       ) : (
         <span className="text-[11px] font-bold" style={{ color: b.iconBg === "white" ? b.color : "#fff" }}>
