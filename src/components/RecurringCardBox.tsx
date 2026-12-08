@@ -232,7 +232,7 @@ export function RecurringCardBox({ cards, cats, invoiceMonth, onCreated }: Props
   const updateLaunch = async (template: RecurringTemplate, remove = false) => {
     if (!account || saving || !targetMonth) return;
     if (remove && !window.confirm(
-      `Remover "${template.description}" da fatura de ${fmtDate(`${targetMonth}-01`).slice(3)}?`,
+      `Remover "${template.description}" da fatura de ${fmtDate(`${targetMonth}-01`).slice(3)}? Se houver pagamento no CRM, o valor voltará para as contas usadas.`,
     )) return;
 
     setSaving(true);

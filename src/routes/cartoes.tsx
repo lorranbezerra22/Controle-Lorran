@@ -1369,6 +1369,8 @@ function CartoesPage() {
               invoiceMonth={`${year}-${String(monthN).padStart(2, "0")}`}
               onCreated={() => {
                 invalidate("installments");
+                invalidate("accounts");
+                invalidate("transactions");
               }}
             />
 
