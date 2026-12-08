@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import {
   Plus,
   RefreshCw,
@@ -9,6 +9,9 @@ import {
   Pencil,
   ChevronDown,
   ChevronRight,
+  CalendarDays,
+  CheckCircle2,
+  Clock3,
 } from "lucide-react";
 import {
   changeRecurringLaunch,
@@ -23,7 +26,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
+import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
 import { Progress } from "@/components/ui/progress";
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible";
 import { PersonSelect } from "@/components/person-select";
@@ -46,7 +49,7 @@ export function RecurringCardBox({ cards, cats, invoiceMonth, onCreated }: Props
   const [saving, setSaving] = useState(false);
   const [editingId, setEditingId] = useState<string | null>(null);
   const [formExpanded, setFormExpanded] = useState(false);
-  const [draftsExpanded, setDraftsExpanded] = useState(true);
+  const formAnchor = useRef<HTMLDivElement>(null);
   const [form, setForm] = useState({
     description: "",
     cardId: cards[0]?.id ?? "",
@@ -91,6 +94,8 @@ export function RecurringCardBox({ cards, cats, invoiceMonth, onCreated }: Props
   }, [cards, form.cardId]);
 
   const activeTemplates = templates.filter((template) => template.active);
+  const pending = activeTemplates.filter((template) => !template.confirmedMonths.includes(targetMonth));
+  const launched = activeTemplates.filter((template) => template.confirmedMonths.includes(targetMonth));
 
   const selectedCard = cards.find((card) => card.id === form.cardId);
   const isSplit = form.splitMode && form.splitPeople.length >= 2;
@@ -207,6 +212,7 @@ export function RecurringCardBox({ cards, cats, invoiceMonth, onCreated }: Props
       purchaseDay: template.purchaseDay,
     });
     setFormExpanded(true);
+    requestAnimationFrame(() => formAnchor.current?.scrollIntoView({ block: "nearest" }));
   };
 
   const removeTemplate = async (id: string) => {
@@ -241,6 +247,156 @@ export function RecurringCardBox({ cards, cats, invoiceMonth, onCreated }: Props
     }
   };
 
+  const renderTemplate = (template: RecurringTemplate) => {
+    const card = cards.find((item) => item.id === template.cardId);
+    const confirmed = template.confirmedMonths.includes(targetMonth);
+    const canUndo = (template.launchIds?.[targetMonth]?.length ?? 0) > 0;
+    const people = template.splitPeople?.length
+      ? template.splitPeople
+      : [template.person || "Sem pessoa"];
+
+    return (
+      <Collapsible
+        key={template.id}
+        className="rounded-xl border border-border bg-card/70"
+      >
+        <div className="flex flex-wrap items-center gap-2 p-2">
+          <CollapsibleTrigger asChild>
+            <Button
+              type="button"
+              variant="ghost"
+              className="group h-auto min-w-0 basis-full justify-between gap-3 rounded-lg p-2 text-left hover:bg-muted/40 sm:flex-1"
+            >
+              <span className="flex min-w-0 flex-1 items-center gap-3">
+                <BankIcon bank={card?.bank} size={32} square />
+                <span className="min-w-0 flex-1">
+                  <span className="block truncate font-medium">{template.description}</span>
+                  <span className="block truncate text-xs text-muted-foreground">
+                    {card?.name || "Cartão removido"} · Dia {template.purchaseDay}
+                  </span>
+                </span>
+              </span>
+              <span className="flex shrink-0 items-center gap-2">
+                <span className="text-sm font-semibold tabular-nums">{brl(template.amount)}</span>
+                <ChevronDown className="h-4 w-4 text-muted-foreground transition-transform group-data-[state=open]:rotate-180" />
+              </span>
+            </Button>
+          </CollapsibleTrigger>
+          {!confirmed && (
+            <Button
+              type="button"
+              size="sm"
+              className="ml-auto shrink-0"
+              disabled={saving || !card || !targetMonth}
+              onClick={() => updateLaunch(template)}
+            >
+              Lançar na fatura
+            </Button>
+          )}
+        </div>
+
+        <CollapsibleContent className="border-t border-border/60 px-3 pb-3">
+          <div className="grid gap-2 pt-3 text-xs sm:grid-cols-2">
+            <div className="rounded-lg border border-border/60 bg-muted/20 p-2.5">
+              <span className="block text-muted-foreground">Cartão</span>
+              <span className="font-medium">{card?.name || "Cartão removido"}</span>
+            </div>
+
+            <div className="rounded-lg border border-border/60 bg-muted/20 p-2.5">
+              <span className="block text-muted-foreground">Bandeira</span>
+              <span className="font-medium">{template.brand || "Não informada"}</span>
+            </div>
+
+            <div className="rounded-lg border border-border/60 bg-muted/20 p-2.5">
+              <span className="block text-muted-foreground">Parcelas</span>
+              <span className="font-medium">
+                {template.installments}x de{" "}
+                {brl(template.amount / template.installments)}
+              </span>
+            </div>
+
+            <div className="rounded-lg border border-border/60 bg-muted/20 p-2.5">
+              <span className="block text-muted-foreground">Dia da compra</span>
+              <span className="font-medium">Dia {template.purchaseDay}</span>
+            </div>
+
+            <div className="rounded-lg border border-border/60 bg-muted/20 p-2.5 sm:col-span-2">
+              <span className="block text-muted-foreground">Pessoas e categorias</span>
+              <div className="mt-1 space-y-1">
+                {people.map((person) => {
+                  const categoryId =
+                    template.splitCategoryIds?.[person] || template.categoryId;
+                  const category = cats.find((item) => item.id === categoryId);
+                  const splitAmount = template.splitCustom
+                    ? template.splitAmounts?.[person]
+                    : undefined;
+
+                  return (
+                    <div
+                      key={person}
+                      className="flex flex-wrap items-center justify-between gap-2"
+                    >
+                      <span className="font-medium">{person}</span>
+                      <span className="text-muted-foreground">
+                        {category
+                          ? `${category.icon ? `${category.icon} ` : ""}${category.name}`
+                          : "Sem categoria"}
+                        {splitAmount !== undefined &&
+                          ` · ${brl(Number(splitAmount))}`}
+                      </span>
+                    </div>
+                  );
+                })}
+              </div>
+            </div>
+          </div>
+
+          {confirmed && (
+            <div className="pt-3 text-xs text-success">
+              Confirmado para {fmtDate(`${targetMonth}-01`).slice(3)}
+              {!canUndo && " · Para remover um lançamento antigo, abra a fatura."}
+            </div>
+          )}
+
+          <div className="flex flex-wrap items-center justify-end gap-2 pt-3">
+            {confirmed && canUndo && (
+              <Button
+                size="sm"
+                variant="destructive"
+                disabled={saving || !card || !targetMonth}
+                onClick={() => updateLaunch(template, true)}
+              >
+                <Trash2 className="mr-1.5 h-4 w-4" />
+                Remover da fatura
+              </Button>
+            )}
+
+            <Button
+              size="sm"
+              variant="outline"
+              disabled={saving}
+              onClick={() => editTemplate(template)}
+            >
+              <Pencil className="mr-1.5 h-4 w-4" />
+              Editar
+            </Button>
+
+            <Button
+              size="icon"
+              variant="ghost"
+              disabled={saving}
+              title="Excluir compra planejada"
+              aria-label="Excluir compra planejada"
+              onClick={() => removeTemplate(template.id)}
+            >
+              <Trash2 className="h-4 w-4 text-destructive" />
+            </Button>
+          </div>
+        </CollapsibleContent>
+      </Collapsible>
+    );
+  };
+
   return (
     <Dialog open={open} onOpenChange={(visible) => {
       if (visible) setTargetMonth(invoiceMonth);
@@ -253,29 +409,49 @@ export function RecurringCardBox({ cards, cats, invoiceMonth, onCreated }: Props
         </Button>
       </DialogTrigger>
 
-      <DialogContent className="max-h-[88vh] max-w-3xl overflow-y-auto rounded-2xl border-border bg-background p-0 shadow-2xl">
-        <DialogHeader className="border-b border-border bg-card px-6 py-5">
-          <p className="text-[10px] font-bold uppercase tracking-[0.2em] text-primary">
-            Cartão de crédito
-          </p>
-          <DialogTitle className="mt-1 text-xl">
-            Compras aguardando a fatura
-          </DialogTitle>
-          <p className="mt-1 text-sm text-muted-foreground">
-            Guarde uma compra com o cartão escolhido e confirme o lançamento quando ela aparecer na fatura.
-          </p>
+      <DialogContent className="max-h-[88dvh] w-[calc(100%_-_1.25rem)] max-w-3xl gap-0 overflow-y-auto rounded-2xl border-border bg-background p-0 shadow-2xl">
+        <DialogHeader className="border-b border-border bg-card px-4 py-4 pr-12 text-left sm:px-6">
+          <p className="text-[10px] font-bold uppercase tracking-[0.2em] text-primary">Cartões</p>
+          <DialogTitle className="text-xl">Compras planejadas</DialogTitle>
+          <DialogDescription>
+            Guarde a compra uma vez e lance manualmente na fatura de cada mês.
+          </DialogDescription>
         </DialogHeader>
 
-        <div className="space-y-5 px-6 py-5">
-          <div className="rounded-xl border border-primary/20 bg-primary/5 p-4 text-sm text-muted-foreground">
-            <p className="font-semibold text-foreground">Seus lançamentos ficam guardados</p>
-            <p className="mt-1">
-              As compras ficam na sua conta de um mês para o outro. Nada entra na fatura
-              automaticamente: escolha o mês da fatura e clique em Lançar na fatura.
-            </p>
+        <div className="space-y-5 p-4 sm:p-6">
+          <div className="grid gap-3 rounded-xl border border-border bg-card p-3 sm:grid-cols-2 sm:items-center">
+            <div className="flex min-w-0 items-center gap-3">
+              <span className="grid h-9 w-9 shrink-0 place-items-center rounded-lg bg-primary/10 text-primary">
+                <CalendarDays aria-hidden="true" className="h-4 w-4" />
+              </span>
+              <div className="min-w-0 flex-1">
+                <Label htmlFor="planned-invoice-month" className="text-xs">Mês da fatura</Label>
+                <Input
+                  id="planned-invoice-month"
+                  type="month"
+                  value={targetMonth}
+                  disabled={saving}
+                  onChange={(event) => setTargetMonth(event.target.value)}
+                  className="mt-1 h-9 w-full min-w-0 sm:w-auto"
+                />
+              </div>
+            </div>
+            {account && targetMonth && (
+              <dl className="grid grid-cols-2 gap-2 text-xs">
+                <div className="rounded-lg border border-border px-2.5 py-2">
+                  <dt className="text-muted-foreground">A lançar</dt>
+                  <dd className="text-base font-semibold tabular-nums">{pending.length}</dd>
+                </div>
+                <div className="rounded-lg border border-success/20 bg-success/5 px-2.5 py-2">
+                  <dt className="text-muted-foreground">Já lançadas</dt>
+                  <dd className="text-base font-semibold tabular-nums text-success">{launched.length}</dd>
+                </div>
+              </dl>
+            )}
           </div>
 
           <Collapsible
+            ref={formAnchor}
             open={formExpanded}
             onOpenChange={setFormExpanded}
             className="overflow-hidden rounded-xl border border-border"
@@ -293,7 +469,7 @@ export function RecurringCardBox({ cards, cats, invoiceMonth, onCreated }: Props
                     <ChevronRight className="h-4 w-4 text-muted-foreground" />
                   )}
                   <Plus className="h-4 w-4 text-primary" />
-                  {editingId ? "Editar compra planejada" : "Guardar nova compra"}
+                  {editingId ? "Editar compra planejada" : "Nova compra planejada"}
                 </span>
               </Button>
             </CollapsibleTrigger>
@@ -624,7 +800,7 @@ export function RecurringCardBox({ cards, cats, invoiceMonth, onCreated }: Props
             <div className="flex gap-2">
               <Button type="submit" disabled={!selectedCard || !account || saving}>
                 {editingId ? <Pencil className="h-4 w-4" /> : <Plus className="h-4 w-4" />}
-                {editingId ? "Salvar alterações" : "Salvar como rascunho"}
+                {editingId ? "Salvar alterações" : "Guardar compra"}
               </Button>
               {editingId && (
                 <Button
@@ -643,239 +819,54 @@ export function RecurringCardBox({ cards, cats, invoiceMonth, onCreated }: Props
             </CollapsibleContent>
           </Collapsible>
 
-          <Collapsible open={draftsExpanded} onOpenChange={setDraftsExpanded} className="space-y-3">
-            <CollapsibleTrigger asChild>
-              <Button
-                type="button"
-                variant="outline"
-                className="w-full justify-between rounded-xl border-border"
-              >
-                <span className="inline-flex items-center gap-2 font-semibold">
-                  {draftsExpanded ? (
-                    <ChevronDown className="h-4 w-4 text-muted-foreground" />
-                  ) : (
-                    <ChevronRight className="h-4 w-4 text-muted-foreground" />
-                  )}
-                  Compras guardadas
-                </span>
-              </Button>
-            </CollapsibleTrigger>
-
-            <CollapsibleContent className="space-y-3">
-          <div className="space-y-3">
-            <div className="flex flex-wrap items-end justify-between gap-3">
-              <div>
-                <p className="text-xs text-muted-foreground">
-                Confirme a compra na fatura escolhida. Ela fica disponível para os próximos meses.
-                </p>
-              </div>
-              <div className="space-y-1">
-                <Label htmlFor="planned-invoice-month" className="text-xs">Mês da fatura</Label>
-                <Input
-                  id="planned-invoice-month"
-                  type="month"
-                  value={targetMonth}
-                  disabled={saving}
-                  onChange={(event) => setTargetMonth(event.target.value)}
-                  className="w-auto"
-                />
-              </div>
-            </div>
-
-            {loadFailed ? (
-              <p role="alert" className="text-sm text-destructive">
-                Não foi possível carregar as compras. Feche e reabra esta janela para tentar novamente.
-              </p>
-            ) : !account ? (
-              <p role="status" className="text-sm text-muted-foreground">Carregando compras planejadas…</p>
-            ) : activeTemplates.length === 0 ? (
-              <div className="flex flex-col items-center gap-3 rounded-2xl border border-dashed border-border bg-muted/10 px-5 py-8 text-center">
-                <div className="flex h-11 w-11 items-center justify-center rounded-xl bg-primary/10 text-primary">
-                  <RefreshCw className="h-5 w-5" />
-                </div>
-                <div>
-                  <p className="text-sm font-semibold text-foreground">
-                    Nenhuma compra planejada
+          {loadFailed ? (
+            <p role="alert" className="text-sm text-destructive">
+              Não foi possível carregar as compras. Feche e reabra esta janela para tentar novamente.
+            </p>
+          ) : !account ? (
+            <p role="status" className="text-sm text-muted-foreground">Carregando compras planejadas…</p>
+          ) : !targetMonth ? (
+            <p className="text-sm text-muted-foreground">Escolha o mês para ver o que falta lançar.</p>
+          ) : activeTemplates.length === 0 ? (
+            <p className="rounded-xl border border-dashed border-border p-4 text-sm text-muted-foreground">
+              Nenhuma compra planejada. Clique em Nova compra planejada para guardar a primeira.
+            </p>
+          ) : (
+            <>
+              <section aria-label="A lançar" className="space-y-2">
+                <h3 className="flex items-center gap-2 text-sm font-semibold">
+                  <Clock3 aria-hidden="true" className="h-4 w-4 text-primary" />
+                  A lançar neste mês
+                </h3>
+                {pending.length > 0 ? pending.map(renderTemplate) : (
+                  <p className="rounded-xl border border-dashed border-border p-3 text-sm text-muted-foreground">
+                    Tudo lançado neste mês.
                   </p>
-                  <p className="mt-1 text-xs text-muted-foreground">
-                    Guarde uma compra e confirme quando ela aparecer na fatura.
-                  </p>
-                </div>
-                <Button
-                  type="button"
-                  size="sm"
-                  variant="outline"
-                  onClick={() => setFormExpanded(true)}
-                >
-                  <Plus className="mr-1.5 h-4 w-4" />
-                  Guardar uma compra
-                </Button>
-              </div>
-            ) : (
-              <div className="max-h-80 space-y-2 overflow-y-auto pr-1">
-                {activeTemplates.map((template) => {
-                  const card = cards.find((item) => item.id === template.cardId);
-                  const confirmed = template.confirmedMonths.includes(targetMonth);
-                  const canUndo = (template.launchIds?.[targetMonth]?.length ?? 0) > 0;
-                  const people = template.splitPeople?.length
-                    ? template.splitPeople
-                    : [template.person || "Sem pessoa"];
+                )}
+              </section>
 
-                  return (
-                    <Collapsible
-                      key={template.id}
-                      className="rounded-xl border border-border bg-background/40"
+              {launched.length > 0 && (
+                <Collapsible key={targetMonth} className="space-y-2">
+                  <CollapsibleTrigger asChild>
+                    <Button
+                      type="button"
+                      variant="ghost"
+                      className="group w-full justify-between rounded-lg px-2"
                     >
-                      <div className="flex flex-wrap items-center justify-between gap-x-2">
-                      <CollapsibleTrigger asChild>
-                        <Button
-                          type="button"
-                          variant="ghost"
-                          className="h-auto min-w-0 flex-1 justify-between gap-3 rounded-xl p-3 text-left hover:bg-muted/40"
-                        >
-                          <span className="flex min-w-0 items-center gap-3">
-                            <ChevronRight className="h-4 w-4 shrink-0 text-muted-foreground" />
-
-                            <span className="min-w-0">
-                              <span className="block truncate font-medium">
-                                {template.description}
-                              </span>
-                              <span className="block truncate text-xs text-muted-foreground">
-                                {card?.name || "Cartão removido"} · {people.join(", ")} · dia{" "}
-                                {template.purchaseDay}
-                              </span>
-                              <span className="block text-sm font-semibold">
-                                {brl(template.amount)}
-                              </span>
-                            </span>
-                          </span>
-
-                          {confirmed && (
-                            <span className="shrink-0 text-xs font-medium text-success">
-                              {`Lançado · ${fmtDate(`${targetMonth}-01`).slice(3)}`}
-                            </span>
-                          )}
-                        </Button>
-                      </CollapsibleTrigger>
-                      {!confirmed && (
-                        <Button
-                          type="button"
-                          size="sm"
-                          className="m-2 shrink-0"
-                          disabled={saving || !card || !targetMonth}
-                          onClick={() => updateLaunch(template)}
-                        >
-                          Lançar na fatura
-                        </Button>
-                      )}
-                      </div>
-
-                      <CollapsibleContent className="border-t border-border/60 px-3 pb-3">
-                        <div className="grid gap-2 pt-3 text-xs sm:grid-cols-2">
-                          <div className="rounded-lg border border-border/60 bg-muted/20 p-2.5">
-                            <span className="block text-muted-foreground">Cartão</span>
-                            <span className="font-medium">{card?.name || "Cartão removido"}</span>
-                          </div>
-
-                          <div className="rounded-lg border border-border/60 bg-muted/20 p-2.5">
-                            <span className="block text-muted-foreground">Bandeira</span>
-                            <span className="font-medium">{template.brand || "Não informada"}</span>
-                          </div>
-
-                          <div className="rounded-lg border border-border/60 bg-muted/20 p-2.5">
-                            <span className="block text-muted-foreground">Parcelas</span>
-                            <span className="font-medium">
-                              {template.installments}x de{" "}
-                              {brl(template.amount / template.installments)}
-                            </span>
-                          </div>
-
-                          <div className="rounded-lg border border-border/60 bg-muted/20 p-2.5">
-                            <span className="block text-muted-foreground">Dia da compra</span>
-                            <span className="font-medium">Dia {template.purchaseDay}</span>
-                          </div>
-
-                          <div className="rounded-lg border border-border/60 bg-muted/20 p-2.5 sm:col-span-2">
-                            <span className="block text-muted-foreground">Pessoas e categorias</span>
-                            <div className="mt-1 space-y-1">
-                              {people.map((person) => {
-                                const categoryId =
-                                  template.splitCategoryIds?.[person] || template.categoryId;
-                                const category = cats.find((item) => item.id === categoryId);
-                                const splitAmount = template.splitCustom
-                                  ? template.splitAmounts?.[person]
-                                  : undefined;
-
-                                return (
-                                  <div
-                                    key={person}
-                                    className="flex flex-wrap items-center justify-between gap-2"
-                                  >
-                                    <span className="font-medium">{person}</span>
-                                    <span className="text-muted-foreground">
-                                      {category
-                                        ? `${category.icon ? `${category.icon} ` : ""}${category.name}`
-                                        : "Sem categoria"}
-                                      {splitAmount !== undefined &&
-                                        ` · ${brl(Number(splitAmount))}`}
-                                    </span>
-                                  </div>
-                                );
-                              })}
-                            </div>
-                          </div>
-                        </div>
-
-                        {confirmed && (
-                          <div className="pt-3 text-xs text-success">
-                            Confirmado para {fmtDate(`${targetMonth}-01`).slice(3)}
-                            {!canUndo && " · Para remover um lançamento antigo, abra a fatura."}
-                          </div>
-                        )}
-
-                        <div className="flex flex-wrap items-center justify-end gap-2 pt-3">
-                          {confirmed && canUndo && (
-                            <Button
-                              size="sm"
-                              variant="destructive"
-                              disabled={saving || !card || !targetMonth}
-                              onClick={() => updateLaunch(template, true)}
-                            >
-                              <Trash2 className="mr-1.5 h-4 w-4" />
-                              Remover da fatura
-                            </Button>
-                          )}
-
-                          <Button
-                            size="sm"
-                            variant="outline"
-                            disabled={saving}
-                            onClick={() => editTemplate(template)}
-                          >
-                            <Pencil className="mr-1.5 h-4 w-4" />
-                            Editar
-                          </Button>
-
-                          <Button
-                            size="icon"
-                            variant="ghost"
-                            disabled={saving}
-                            title="Excluir compra planejada"
-                            aria-label="Excluir compra planejada"
-                            onClick={() => removeTemplate(template.id)}
-                          >
-                            <Trash2 className="h-4 w-4 text-destructive" />
-                          </Button>
-                        </div>
-                      </CollapsibleContent>
-                    </Collapsible>
-                  );
-                })}
-              </div>
-            )}
-          </div>
-            </CollapsibleContent>
-          </Collapsible>
+                      <span className="inline-flex items-center gap-2">
+                        <CheckCircle2 aria-hidden="true" className="h-4 w-4 text-success" />
+                        Já lançadas neste mês ({launched.length})
+                      </span>
+                      <ChevronRight className="h-4 w-4 text-muted-foreground transition-transform group-data-[state=open]:rotate-90" />
+                    </Button>
+                  </CollapsibleTrigger>
+                  <CollapsibleContent className="space-y-2">
+                    {launched.map(renderTemplate)}
+                  </CollapsibleContent>
+                </Collapsible>
+              )}
+            </>
+          )}
         </div>
       </DialogContent>
     </Dialog>
