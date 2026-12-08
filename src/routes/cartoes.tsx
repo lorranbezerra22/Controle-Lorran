@@ -1383,7 +1383,7 @@ function CartoesPage() {
 
             <Dialog open={newPurchaseOpen} onOpenChange={setNewPurchaseOpen}>
               <DialogTrigger asChild><Button size="sm" className="rounded-full shadow-md" disabled={cards.length === 0}><Plus className="w-4 h-4 mr-1" /> Nova compra</Button></DialogTrigger>
-              <DialogContent className="max-w-3xl">
+              <DialogContent className="max-w-xl">
                 <DialogHeader eyebrow="Cartões"><DialogTitle>Nova compra no cartão</DialogTitle></DialogHeader>
 
                 <PurchaseForm cards={cards} cats={cats} onDone={() => { setNewPurchaseOpen(false); invalidate("installments"); }} />
