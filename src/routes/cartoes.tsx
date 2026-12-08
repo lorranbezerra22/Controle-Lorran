@@ -1366,6 +1366,7 @@ function CartoesPage() {
             <RecurringCardBox
               cards={cards}
               cats={cats}
+              invoiceMonth={`${year}-${String(monthN).padStart(2, "0")}`}
               onCreated={() => {
                 invalidate("installments");
               }}
